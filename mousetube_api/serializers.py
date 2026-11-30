@@ -216,6 +216,15 @@ class CustomUserCreateSerializer(BaseUserCreateSerializer):
             "orcid_proof",
         )
 
+    def validate_username(self, value):
+        # letters of other alphabets that look like Latin ones (a Cyrillic "а") would let a
+        # username pass for another one
+        if not value.isascii():
+            raise serializers.ValidationError(
+                "Use only the letters a-z, digits and @/./+/-/_ in the username."
+            )
+        return value
+
     def validate_email(self, value):
         if settings.REQUIRE_INSTITUTIONAL_EMAIL and is_personal_email(value):
             raise serializers.ValidationError(

@@ -3,8 +3,10 @@
 from django.conf import settings
 from djoser.email import PasswordResetEmail
 
+from mousetube_api.utils.email_activation import PausedMail
 
-class CustomPasswordResetEmail(PasswordResetEmail):
+
+class CustomPasswordResetEmail(PausedMail, PasswordResetEmail):
     """The password reset e-mail, with the address and the name of the website in its links."""
 
     def get_context_data(self):
