@@ -20,6 +20,7 @@ from celery.result import AsyncResult
 from django.apps import apps
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import AnonymousUser
 from django.contrib.contenttypes.models import ContentType
 from django.core import signing
 from django.core.cache import cache
@@ -3055,4 +3056,35 @@ class DatasetViewSet(viewsets.ModelViewSet):
                 }
                 for rs in sessions.order_by("name")[:50]
             ]
+        )
+
+
+class PublicIndexView(APIView):
+    """The identifiers of what a visitor may open, for the sitemap of the website.
+
+    Always read as a visitor, whatever token comes with the request: the list is made for the
+    search engines."""
+
+    permission_classes = [AllowAny]
+    authentication_classes: list = []
+
+    # shortcut: a sitemap holds 50,000 addresses at most; past this, make several sitemaps
+    LIMIT = 10000
+
+    @extend_schema(exclude=True)
+    def get(self, request):
+        visitor = AnonymousUser()
+
+        def ids(queryset):
+            return list(
+                queryset.order_by("pk").values_list("pk", flat=True)[: self.LIMIT]
+            )
+
+        return Response(
+            {
+                "dataset": ids(Dataset.objects.all()),
+                "file": ids(visible_files(visitor)),
+                "software": ids(visible_to(Software.objects.all(), visitor)),
+                "hardware": ids(visible_to(Hardware.objects.all(), visitor)),
+            }
         )

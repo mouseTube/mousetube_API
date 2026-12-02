@@ -9,7 +9,7 @@ Copiez l'exemple et remplissez-le (`cp .env.example .env`) : voir aussi le [READ
 |---|---|---|---|
 | `DEBUG` | non | `false` | `true` seulement pour le développement local. |
 | `SECRET_KEY` | **oui quand `DEBUG` est faux** | aucun | L'application refuse de démarrer sans elle. Générez-en une avec `python -c "from django.core.management.utils import get_random_secret_key as k; print(k())"`. |
-| `ALLOWED_HOSTS` | oui en production | `localhost,127.0.0.1` | Séparés par des virgules. |
+| `ALLOWED_HOSTS` | oui en production | `localhost,127.0.0.1` | Séparés par des virgules. `web` (le nom du service dans le réseau Docker) est toujours ajouté : le serveur du frontend interroge l'API à cette adresse. |
 | `CORS_ALLOWED_ORIGINS`, `CSRF_TRUSTED_ORIGINS` | oui en production | localhost:3000 et mousetube.local | Origines du site, séparées par des virgules. |
 | `FRONT_DOMAIN` | oui en production | `localhost:3000` | Utilisé dans les liens des e-mails et la redirection ORCID. |
 | `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT` | oui | hôte `127.0.0.1`, port `3306` | `DB_ROOT_PASS` est aussi lu par l'entrypoint Docker. |
