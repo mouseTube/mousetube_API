@@ -10,6 +10,7 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/4.2/ref/settings/
 """
 
+import ipaddress
 import os
 import tomllib
 from datetime import timedelta
@@ -143,6 +144,7 @@ MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "mousetube_api.middleware.OrcidProcessSessionMiddleware",
+    "mousetube_api.middleware.AdminNetworkMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -288,6 +290,15 @@ SPECTACULAR_SETTINGS = {
 }
 
 SITE_ID = 1
+
+# Public IP addresses or networks (comma separated, e.g. "203.0.113.7,198.51.100.0/24") from which the
+# administrators may work: the Django admin and every request made with a staff account. Empty = no limit.
+# The address seen is the client one (see DRF_NUM_PROXIES).
+ADMIN_ALLOWED_IPS = [
+    ipaddress.ip_network(value.strip(), strict=False)
+    for value in env.list("ADMIN_ALLOWED_IPS", default=[])
+    if value.strip()
+]
 
 # Registration is refused for personal addresses (gmail, outlook...), see utils/email_domains.py.
 # Set to false in local development if you only have a personal address.

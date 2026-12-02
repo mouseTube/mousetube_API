@@ -5209,3 +5209,82 @@ class AccountHardeningTests(FreshCache, TestCase):
         }
         self.assertEqual(answers, {204})
         self.assertEqual(len(mail.outbox), 1)
+
+
+class AdminNetworkTests(TestCase):
+    """ADMIN_ALLOWED_IPS: empty changes nothing; set, the admin and the staff rights only work from it."""
+
+    INSIDE, OUTSIDE = "203.0.113.5", "198.51.100.9"
+
+    @classmethod
+    def setUpTestData(cls):
+        User = get_user_model()
+        cls.staff = User.objects.create_user("boss", "boss@x.org", "pw", is_staff=True)
+        cls.member = User.objects.create_user("member", "m@x.org", "pw")
+
+    def client_of(self, user, ip):
+        from rest_framework_simplejwt.tokens import AccessToken
+
+        client = APIClient(REMOTE_ADDR=ip)
+        client.credentials(HTTP_AUTHORIZATION=f"Bearer {AccessToken.for_user(user)}")
+        return client
+
+    def network(self):
+        import ipaddress
+
+        return override_settings(
+            ADMIN_ALLOWED_IPS=[ipaddress.ip_network("203.0.113.0/24")]
+        )
+
+    def test_no_setting_no_limit(self):
+        self.assertEqual(
+            self.client_of(self.staff, self.OUTSIDE).get("/api/review/").status_code,
+            200,
+        )
+        self.assertNotEqual(
+            APIClient(REMOTE_ADDR=self.OUTSIDE).get("/admin/login/").status_code, 403
+        )
+
+    def test_the_django_admin_is_closed_outside(self):
+        with self.network():
+            self.assertEqual(
+                APIClient(REMOTE_ADDR=self.OUTSIDE).get("/admin/login/").status_code,
+                403,
+            )
+            self.assertNotEqual(
+                APIClient(REMOTE_ADDR=self.INSIDE).get("/admin/login/").status_code, 403
+            )
+
+    def test_a_staff_account_outside_is_an_ordinary_user(self):
+        with self.network():
+            outside = self.client_of(self.staff, self.OUTSIDE)
+            self.assertEqual(outside.get("/api/review/").status_code, 403)
+            self.assertEqual(
+                outside.get("/auth/users/me/").status_code, 200
+            )  # still signed in
+            self.assertEqual(
+                self.client_of(self.staff, self.INSIDE).get("/api/review/").status_code,
+                200,
+            )
+
+    def test_an_edit_outside_does_not_remove_the_rights(self):
+        with self.network():
+            response = self.client_of(self.staff, self.OUTSIDE).patch(
+                "/auth/users/me/", {"first_name": "Boss"}, format="json"
+            )
+        self.assertEqual(response.status_code, 200)
+        self.staff.refresh_from_db()
+        self.assertEqual(self.staff.first_name, "Boss")
+        self.assertTrue(self.staff.is_staff)
+
+    def test_no_query_more_outside(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        def queries(ip):
+            with CaptureQueriesContext(connection) as captured:
+                self.client_of(self.staff, ip).get("/auth/users/me/")
+            return len(captured)
+
+        with self.network():
+            self.assertEqual(queries(self.OUTSIDE), queries(self.INSIDE))

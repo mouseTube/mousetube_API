@@ -16,6 +16,7 @@ from rest_framework_simplejwt.exceptions import TokenError
 from rest_framework_simplejwt.serializers import TokenRefreshSerializer
 from rest_framework_simplejwt.tokens import RefreshToken
 
+from mousetube_api.middleware import admin_ip_allowed
 from mousetube_api.models import UserProfile
 
 IAT_MS = "iat_ms"
@@ -46,8 +47,33 @@ def is_revoked(user_id, token):
     return issued_ms <= int(revoked_at.timestamp() * 1000)
 
 
+def without_admin_rights(user):
+    """The user as an ordinary one for this request (the staff rights are only in memory). Saving it
+    still writes the real rights, or an edit of the profile would take them away for good."""
+    rights = (user.is_staff, user.is_superuser)
+    save = user.save
+
+    def safe_save(*args, **kwargs):
+        user.is_staff, user.is_superuser = rights
+        try:
+            return save(*args, **kwargs)
+        finally:
+            user.is_staff = user.is_superuser = False
+
+    user.save = safe_save
+    user.is_staff = user.is_superuser = False
+    return user
+
+
 class RevocableJWTAuthentication(JWTAuthentication):
-    """The JWT authentication, which also refuses the sign-ins that were revoked."""
+    """The JWT authentication, which also refuses the sign-ins that were revoked, and takes the
+    administrator rights away from a staff account used outside ADMIN_ALLOWED_IPS."""
+
+    def authenticate(self, request):
+        result = super().authenticate(request)
+        if result and result[0].is_staff and not admin_ip_allowed(request):
+            result = (without_admin_rights(result[0]), result[1])
+        return result
 
     def get_user(self, validated_token):
         user = super().get_user(validated_token)
