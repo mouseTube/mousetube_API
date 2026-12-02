@@ -22,6 +22,30 @@ règles. Chaque règle ci-dessous est vérifiée par un test (voir [Où vivent l
 Un administrateur peut tout ce que peut un utilisateur, et plus. Il modère par la
 [page Review et l'admin Django](moderation.md) ; l'API des catalogues accepte aussi ses modifications.
 
+!!! info "Double authentification"
+    Un **administrateur** doit l'avoir : un compte administrateur se connecte avec son mot de passe **et** le code d'une application
+    d'authentification (Google Authenticator, Aegis, Microsoft Authenticator...). À la première connexion,
+    l'API répond `two_factor_setup_required` et un `setup_token` ; `POST /auth/2fa/setup/` donne le secret à
+    scanner, `POST /auth/2fa/confirm/` vérifie un premier code et donne huit codes de secours, une seule fois.
+    Ensuite `POST /auth/jwt/create/` prend le code dans `otp` (code de l'application ou code de secours, chacun
+    de ces derniers ne sert qu'une fois). Les jetons d'un compte administrateur portent `mfa` ; sans lui l'API les
+    refuse (`RevocableJWTAuthentication`) : un jeton fait avant cette règle, ou pour un compte qui vient de
+    devenir administrateur, est refusé jusqu'à une nouvelle connexion. L'admin Django demande aussi le code.
+    Cinq codes faux verrouillent le compte 15 minutes. ORCID ne peut pas connecter un compte administrateur
+    (il n'y a pas de code à demander) : il est renvoyé vers le formulaire à mot de passe.
+
+    **Facultative pour les autres utilisateurs.** Depuis *Preferences* de la page du compte, un utilisateur
+    l'active (`POST /auth/2fa/enable/`, puis `enable/confirm/` avec un premier code ; `GET /auth/2fa/status/` dit où
+    il en est). L'activer met fin à toutes les connexions faites sans code, celle-ci comprise : l'utilisateur se
+    reconnecte avec. Ensuite la connexion demande le code comme pour un administrateur. La désactiver
+    (`POST /auth/2fa/disable/`) demande le mot de passe et un code, et est refusé à un administrateur. ORCID
+    connecte toujours un utilisateur qui l'a activée : ORCID a sa propre double authentification.
+
+    Téléphone et codes de secours perdus : un superutilisateur utilise l'action *Reset the two-factor
+    authentication* des comptes dans l'admin Django, ou `python manage.py reset_two_factor <identifiant>` ; le
+    compte la reconfigure à sa prochaine connexion. Code : `utils/two_factor.py`, `two_factor_views.py` ; tests :
+    `test_security.py` (`TwoFactorTests`).
+
 ## Les statuts
 
 === "Fiches de catalogue"

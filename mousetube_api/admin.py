@@ -8,8 +8,10 @@ Code under GPL v3.0 licence
 """
 
 from allauth.account.models import EmailAddress
+from django import forms
 from django.contrib import admin, messages
 from django.contrib.admin import helpers
+from django.contrib.admin.forms import AdminAuthenticationForm
 from django.contrib.auth import get_user_model
 from django.contrib.auth.admin import UserAdmin as DjangoUserAdmin
 from django.contrib.auth.hashers import UNUSABLE_PASSWORD_PREFIX
@@ -36,8 +38,10 @@ from .models import (
     Strain,
     Study,
     Subject,
+    TwoFactor,
     UserProfile,
 )
+from .utils import two_factor
 from .utils.moderation import (
     approve_entries,
     approve_sessions,
@@ -464,13 +468,56 @@ class AccountRequestFilter(admin.SimpleListFilter):
         return queryset
 
 
+class TwoFactorAdminAuthenticationForm(AdminAuthenticationForm):
+    """The login of the admin asks for the code of the authenticator app too."""
+
+    otp = forms.CharField(label="Authenticator code", strip=True)
+
+    def clean(self):
+        cleaned = super().clean()
+        user = self.get_user()
+        if user is not None:
+            if (
+                getattr(user, "two_factor", None) is None
+                or not user.two_factor.confirmed
+            ):
+                raise forms.ValidationError(
+                    "Set up the two-factor authentication first: sign in on the website."
+                )
+            if not two_factor.verify(user, cleaned.get("otp")):
+                raise forms.ValidationError(
+                    "Wrong code, or too many tries: wait a while."
+                )
+            self.request.session[TWO_FACTOR_SESSION] = True
+        return cleaned
+
+
+TWO_FACTOR_SESSION = "two_factor_ok"
+admin.site.login_form = TwoFactorAdminAuthenticationForm
+_has_permission = admin.site.has_permission
+# a session opened without the code (before this existed) is not enough either
+admin.site.has_permission = lambda request: bool(
+    _has_permission(request) and request.session.get(TWO_FACTOR_SESSION)
+)
+
+
 @admin.register(User)
 class UserAccountAdmin(DjangoUserAdmin):
     """Account requests: who confirmed their e-mail, activate or reject in bulk."""
 
     list_display = (*DjangoUserAdmin.list_display, "is_active", "email_confirmed")
     list_filter = (AccountRequestFilter, "is_active", *DjangoUserAdmin.list_filter)
-    actions = ("activate_accounts", "reject_accounts")
+    actions = ("activate_accounts", "reject_accounts", "reset_two_factor")
+
+    @admin.action(description="Reset the two-factor authentication (superusers only)")
+    def reset_two_factor(self, request, queryset):
+        if not request.user.is_superuser:
+            self.message_user(request, "Only a superuser can do this.", messages.ERROR)
+            return
+        count, _ = TwoFactor.objects.filter(user__in=queryset).delete()
+        self.message_user(
+            request, f"{count} reset: they set it up again at their next sign-in."
+        )
 
     def get_queryset(self, request):
         return (

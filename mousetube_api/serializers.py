@@ -20,9 +20,10 @@ from djoser.serializers import UserCreateSerializer as BaseUserCreateSerializer
 from rest_framework import serializers
 from rest_framework.exceptions import AuthenticationFailed, PermissionDenied
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
+from rest_framework_simplejwt.tokens import RefreshToken
 
 from mousetube_api.utils import animal_profiles as profile_key
-from mousetube_api.utils import usv
+from mousetube_api.utils import two_factor, usv
 from mousetube_api.utils.dataset_metadata import visible_sessions
 from mousetube_api.utils.email_domains import is_personal_email
 from mousetube_api.utils.moderation import (
@@ -46,7 +47,7 @@ from mousetube_api.utils.page_views import normalize_page_path
 from mousetube_api.utils.publication import reset_auto_publish, schedule_sync
 from mousetube_api.utils.registration import email_is_verified
 from mousetube_api.utils.session_rights import session_rights
-from mousetube_api.utils.sessions import IAT_MS, signed_in_at_ms
+from mousetube_api.utils.sessions import IAT_MS, MFA, signed_in_at_ms
 from mousetube_api.utils.validators import (
     validate_doi,
     validate_doi_link_consistency,
@@ -172,7 +173,44 @@ class PendingAwareTokenObtainPairSerializer(TokenObtainPairSerializer):
         token[IAT_MS] = signed_in_at_ms()  # see utils/sessions.py
         return token
 
+    otp = serializers.CharField(write_only=True, required=False, allow_blank=True)
+
     def validate(self, attrs):
+        data = self._validate_password(attrs)
+        two = getattr(self.user, "two_factor", None)
+        if self.user.is_staff or (two is not None and two.confirmed):
+            data = self._with_two_factor(data, attrs.get("otp"))
+        return data
+
+    def _with_two_factor(self, data, code):
+        """The code of the authenticator app, asked of a staff account (it must have one) and of
+        any account that turned it on: the tokens then carry `mfa`."""
+        user = self.user
+        two = getattr(user, "two_factor", None)
+        if two is None or not two.confirmed:
+            raise AuthenticationFailed(
+                {
+                    "detail": "Set up the two-factor authentication of this account first.",
+                    "two_factor_setup_required": True,
+                    "setup_token": two_factor.setup_token(user),
+                }
+            )
+        if not code:
+            raise AuthenticationFailed(
+                {
+                    "detail": "Enter the code of your authenticator app.",
+                    "two_factor_required": True,
+                }
+            )
+        if not two_factor.verify(user, code):
+            raise AuthenticationFailed(
+                {"detail": "Wrong code.", "two_factor_required": True}
+            )
+        refresh = RefreshToken(data["refresh"])
+        refresh[MFA] = True
+        return {"refresh": str(refresh), "access": str(refresh.access_token)}
+
+    def _validate_password(self, attrs):
         try:
             return super().validate(attrs)
         except AuthenticationFailed:

@@ -1637,6 +1637,51 @@
     ]
    ],
    "cons": "<b>Unique</b> : (path, date)."
+  },
+  {
+   "id": "TwoFactor",
+   "g": "acc",
+   "col": 5,
+   "note": "Double authentification (TOTP) d'un compte administrateur.",
+   "fields": [
+    [
+     "user",
+     "fk → User",
+     "fo",
+     "Compte administrateur (un par compte). Supprimé avec lui (CASCADE).",
+     "User"
+    ],
+    [
+     "secret",
+     "char(32)",
+     "",
+     "Secret partagé avec l'application d'authentification (base32)."
+    ],
+    [
+     "confirmed",
+     "bool",
+     "",
+     "Vrai dès qu'un premier code a été donné : jusque-là, la configuration n'est pas terminée."
+    ],
+    [
+     "last_step",
+     "bigint",
+     "",
+     "Dernier pas de temps utilisé : un code n'est jamais accepté deux fois."
+    ],
+    [
+     "recovery_codes",
+     "json",
+     "",
+     "Empreintes des codes de secours pas encore utilisés (chacun sert une fois)."
+    ],
+    [
+     "created_at",
+     "datetime",
+     "",
+     "Moment où la configuration a été commencée."
+    ]
+   ]
   }
  ]
 }

@@ -1,5 +1,6 @@
 import io
 import tempfile
+import time
 from types import SimpleNamespace
 
 from django.contrib.auth import get_user_model
@@ -101,6 +102,14 @@ class PermissionTests(TestCase):
 
 
 LOCMEM = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
+
+
+def admin_login(client, user):
+    """Signs in to the Django admin as the form does after the two-factor code."""
+    client.force_login(user)
+    session = client.session
+    session["two_factor_ok"] = True
+    session.save()
 
 
 class FreshCache:
@@ -385,7 +394,7 @@ class AdminAccountReviewTests(TestCase):
         # an author imported from mouseTube 0.5: inactive, no password, nobody waits for it
         self.imported = User.objects.create_user("mt05-7", is_active=False)
         User.objects.filter(pk=self.old.pk).update(last_login="2024-01-01T00:00:00Z")
-        self.client.force_login(self.root)
+        admin_login(self.client, self.root)
         self.url = "/admin/auth/user/"
 
     def _usernames(self, query):
@@ -885,7 +894,7 @@ class DatasetMetadataTests(FreshCache, TestCase):
         self.assertIn("files_count", choices[0])
 
     def test_django_admin_dataset_form_renders_for_a_superuser(self):
-        self.client.force_login(self.admin)
+        admin_login(self.client, self.admin)
         self.assertEqual(
             self.client.get("/admin/mousetube_api/dataset/add/").status_code, 200
         )
@@ -1591,7 +1600,7 @@ class ModerationTests(FreshCache, TestCase):
 
     # ---- the administrator's screens --------------------------------------------------
     def _admin(self):
-        self.client.force_login(self.root)
+        admin_login(self.client, self.root)
         return self.client
 
     def test_the_dashboard_and_the_list_show_what_waits_for_a_decision(self):
@@ -5209,3 +5218,240 @@ class AccountHardeningTests(FreshCache, TestCase):
         }
         self.assertEqual(answers, {204})
         self.assertEqual(len(mail.outbox), 1)
+
+
+class TwoFactorTests(FreshCache, TestCase):
+    """A staff account needs the code of its authenticator app; the other accounts are untouched."""
+
+    @classmethod
+    def setUpTestData(cls):
+        User = get_user_model()
+        cls.staff = User.objects.create_user("boss", "boss@x.org", "pw", is_staff=True)
+        cls.member = User.objects.create_user("member", "m@x.org", "pw")
+
+    def login(self, user, **extra):
+        return APIClient().post(
+            "/auth/jwt/create/",
+            {"username": user.username, "password": "pw", **extra},
+            format="json",
+        )
+
+    def enroll(self):
+        """The whole set-up, as the frontend does it; returns (secret, recovery codes)."""
+        from mousetube_api.utils import two_factor
+
+        token = self.login(self.staff).data["setup_token"]
+        client = APIClient()
+        secret = client.post(
+            "/auth/2fa/setup/", {"setup_token": token}, format="json"
+        ).data["secret"]
+        code = two_factor._code(secret, int(time.time() // two_factor.STEP))
+        done = client.post(
+            "/auth/2fa/confirm/", {"setup_token": token, "code": code}, format="json"
+        )
+        self.assertEqual(done.status_code, 200)
+        return secret, done.data["recovery_codes"]
+
+    def code(self, secret, ahead=0):
+        from mousetube_api.utils import two_factor
+
+        return two_factor._code(secret, int(time.time() // two_factor.STEP) + ahead)
+
+    def test_an_ordinary_account_signs_in_as_before(self):
+        self.assertEqual(self.login(self.member).status_code, 200)
+
+    def test_a_staff_account_without_two_factor_must_set_it_up(self):
+        response = self.login(self.staff)
+        self.assertEqual(response.status_code, 401)
+        self.assertTrue(response.data["two_factor_setup_required"])
+        self.assertNotIn("access", response.data)
+
+    def test_the_setup_token_is_needed_and_only_for_a_staff_account(self):
+        client = APIClient()
+        self.assertEqual(
+            client.post(
+                "/auth/2fa/setup/", {"setup_token": "x"}, format="json"
+            ).status_code,
+            400,
+        )
+        from mousetube_api.utils import two_factor
+
+        token = two_factor.setup_token(self.member)
+        self.assertEqual(
+            client.post(
+                "/auth/2fa/setup/", {"setup_token": token}, format="json"
+            ).status_code,
+            400,
+        )
+
+    def test_signing_in_with_the_code(self):
+        secret, _ = self.enroll()
+        self.assertTrue(self.login(self.staff).data["two_factor_required"])
+        self.assertEqual(self.login(self.staff, otp="000000").status_code, 401)
+        ok = self.login(self.staff, otp=self.code(secret, 1))
+        self.assertEqual(ok.status_code, 200)
+        client = APIClient()
+        client.credentials(HTTP_AUTHORIZATION=f"Bearer {ok.data['access']}")
+        self.assertEqual(client.get("/api/review/").status_code, 200)
+
+    def test_a_code_works_once(self):
+        secret, _ = self.enroll()
+        code = self.code(secret, 1)
+        self.assertEqual(self.login(self.staff, otp=code).status_code, 200)
+        self.assertEqual(self.login(self.staff, otp=code).status_code, 401)
+
+    def test_a_recovery_code_works_once(self):
+        _, recovery = self.enroll()
+        self.assertEqual(self.login(self.staff, otp=recovery[0]).status_code, 200)
+        self.assertEqual(self.login(self.staff, otp=recovery[0]).status_code, 401)
+
+    def test_five_wrong_codes_lock_the_account(self):
+        secret, _ = self.enroll()
+        for _ in range(5):
+            self.login(self.staff, otp="000000")
+        self.assertEqual(
+            self.login(self.staff, otp=self.code(secret, 1)).status_code, 401
+        )
+
+    def test_a_staff_token_made_without_the_code_is_refused(self):
+        from rest_framework_simplejwt.tokens import AccessToken
+
+        client = APIClient()
+        client.credentials(
+            HTTP_AUTHORIZATION=f"Bearer {AccessToken.for_user(self.staff)}"
+        )
+        self.assertEqual(client.get("/auth/users/me/").status_code, 401)
+
+    def test_the_renewed_token_keeps_the_code_proof(self):
+        secret, _ = self.enroll()
+        refresh = self.login(self.staff, otp=self.code(secret, 1)).data["refresh"]
+        access = (
+            APIClient()
+            .post("/auth/jwt/refresh/", {"refresh": refresh}, format="json")
+            .data["access"]
+        )
+        client = APIClient()
+        client.credentials(HTTP_AUTHORIZATION=f"Bearer {access}")
+        self.assertEqual(client.get("/api/review/").status_code, 200)
+
+    def test_the_django_admin_asks_for_the_code(self):
+        secret, _ = self.enroll()
+        client = APIClient()
+        form = {"username": "boss", "password": "pw", "next": "/admin/"}
+        self.assertEqual(
+            client.post("/admin/login/", {**form, "otp": "000000"}).status_code, 200
+        )
+        self.assertEqual(client.get("/admin/").status_code, 302)  # not signed in
+        done = client.post("/admin/login/", {**form, "otp": self.code(secret, 1)})
+        self.assertEqual(done.status_code, 302)
+        self.assertEqual(client.get("/admin/").status_code, 200)
+
+    def test_after_a_reset_the_setup_is_asked_again(self):
+        self.enroll()
+        from mousetube_api.models import TwoFactor
+
+        TwoFactor.objects.filter(user=self.staff).delete()
+        self.assertTrue(self.login(self.staff).data["two_factor_setup_required"])
+
+
+class UserTwoFactorTests(FreshCache, TestCase):
+    """Any user may turn the two-factor on (never forced); it then works as for an administrator."""
+
+    @classmethod
+    def setUpTestData(cls):
+        User = get_user_model()
+        cls.user = User.objects.create_user("alice", "alice@x.org", "pw")
+        cls.staff = User.objects.create_user("boss", "boss@x.org", "pw", is_staff=True)
+
+    def signed_in(self, user, **extra):
+        response = APIClient().post(
+            "/auth/jwt/create/",
+            {"username": user.username, "password": "pw", **extra},
+            format="json",
+        )
+        client = APIClient()
+        if response.status_code == 200:
+            client.credentials(HTTP_AUTHORIZATION=f"Bearer {response.data['access']}")
+        return client, response
+
+    def code(self, secret, ahead=0):
+        from mousetube_api.utils import two_factor
+
+        return two_factor._code(secret, int(time.time() // two_factor.STEP) + ahead)
+
+    def turn_on(self):
+        client, _ = self.signed_in(self.user)
+        secret = client.post("/auth/2fa/enable/").data["secret"]
+        done = client.post(
+            "/auth/2fa/enable/confirm/", {"code": self.code(secret)}, format="json"
+        )
+        self.assertEqual(done.status_code, 200)
+        self.assertEqual(len(done.data["recovery_codes"]), 8)
+        return client, secret, done.data["recovery_codes"]
+
+    def test_it_is_off_and_not_asked_by_default(self):
+        client, response = self.signed_in(self.user)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            client.get("/auth/2fa/status/").data,
+            {"enabled": False, "required": False, "recovery_codes_left": 0},
+        )
+
+    def test_the_routes_need_a_signed_in_user(self):
+        for path in ("enable", "enable/confirm", "disable"):
+            self.assertEqual(APIClient().post(f"/auth/2fa/{path}/").status_code, 401)
+
+    def test_a_wrong_code_does_not_turn_it_on(self):
+        client, _ = self.signed_in(self.user)
+        client.post("/auth/2fa/enable/")
+        self.assertEqual(
+            client.post(
+                "/auth/2fa/enable/confirm/", {"code": "000000"}, format="json"
+            ).status_code,
+            400,
+        )
+        self.assertFalse(client.get("/auth/2fa/status/").data["enabled"])
+
+    def test_once_on_the_sign_in_asks_the_code_and_the_old_sign_ins_end(self):
+        client, secret, _ = self.turn_on()
+        self.assertEqual(
+            client.get("/auth/2fa/status/").status_code, 401
+        )  # signed out by the set-up
+        _, response = self.signed_in(self.user)
+        self.assertEqual(response.status_code, 401)
+        self.assertTrue(response.data["two_factor_required"])
+        self.assertNotIn("two_factor_setup_required", response.data)
+        client, response = self.signed_in(self.user, otp=self.code(secret, 1))
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(client.get("/auth/2fa/status/").data["enabled"])
+
+    def test_it_cannot_be_turned_off_without_the_password_and_a_code(self):
+        _, secret, recovery = self.turn_on()
+        client, _ = self.signed_in(self.user, otp=self.code(secret, 1))
+        post = lambda **body: (
+            client.post("/auth/2fa/disable/", body, format="json").status_code
+        )
+        self.assertEqual(post(password="nope", code=recovery[0]), 400)
+        self.assertEqual(post(password="pw", code="000000"), 400)
+        self.assertTrue(client.get("/auth/2fa/status/").data["enabled"])
+        self.assertEqual(post(password="pw", code=recovery[0]), 204)
+        self.assertFalse(client.get("/auth/2fa/status/").data["enabled"])
+        self.assertEqual(self.signed_in(self.user)[1].status_code, 200)
+
+    def test_an_administrator_cannot_turn_it_off(self):
+        from mousetube_api.models import TwoFactor
+        from mousetube_api.utils import two_factor
+
+        codes, hashes = two_factor.new_recovery_codes()
+        TwoFactor.objects.create(
+            user=self.staff,
+            secret=two_factor.new_secret(),
+            confirmed=True,
+            recovery_codes=hashes,
+        )
+        client, _ = self.signed_in(self.staff, otp=codes[0])
+        response = client.post(
+            "/auth/2fa/disable/", {"password": "pw", "code": codes[1]}, format="json"
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertTrue(client.get("/auth/2fa/status/").data["required"])
