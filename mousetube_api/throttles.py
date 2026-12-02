@@ -4,6 +4,7 @@ from rest_framework.throttling import SimpleRateThrottle
 _THROTTLED = (
     ("auth", "/auth/jwt/create"),
     ("auth", "/auth/jwt/refresh"),
+    ("auth", "/auth/2fa/"),
     ("auth", "/auth/users/reset_password"),
     ("auth", "/auth/users/resend_activation"),
     ("auth", "/auth/users/activation"),

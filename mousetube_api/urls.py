@@ -36,6 +36,14 @@ from rest_framework.routers import DefaultRouter
 from .account_views import CustomUserViewSet
 from .profile_views import MyDataView, MyStatsView, UnlinkOrcidView
 from .review import ReviewDecisionView, ReviewListView, ReviewSummaryView
+from .two_factor_views import (
+    TwoFactorConfirmView,
+    TwoFactorDisableView,
+    TwoFactorEnableConfirmView,
+    TwoFactorEnableView,
+    TwoFactorSetupView,
+    TwoFactorStatusView,
+)
 from .views import (
     AnimalProfileViewSet,
     ContactViewSet,
@@ -222,6 +230,20 @@ urlpatterns = [
     ),
     path("auth/", include(auth_router.urls)),
     path("auth/logout_all/", LogoutEverywhereView.as_view(), name="logout-everywhere"),
+    path("auth/2fa/setup/", TwoFactorSetupView.as_view(), name="two-factor-setup"),
+    path(
+        "auth/2fa/confirm/", TwoFactorConfirmView.as_view(), name="two-factor-confirm"
+    ),
+    path("auth/2fa/status/", TwoFactorStatusView.as_view(), name="two-factor-status"),
+    path("auth/2fa/enable/", TwoFactorEnableView.as_view(), name="two-factor-enable"),
+    path(
+        "auth/2fa/enable/confirm/",
+        TwoFactorEnableConfirmView.as_view(),
+        name="two-factor-enable-confirm",
+    ),
+    path(
+        "auth/2fa/disable/", TwoFactorDisableView.as_view(), name="two-factor-disable"
+    ),
     path("auth/", include("djoser.urls.jwt")),
     path("accounts/", include("allauth.socialaccount.urls")),
     path("accounts/", include("allauth.urls")),

@@ -19,6 +19,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from mousetube_api.models import UserProfile
 
 IAT_MS = "iat_ms"
+MFA = "mfa"  # in the tokens of a staff account that gave its two-factor code
 
 
 def signed_in_at_ms():
@@ -47,13 +48,19 @@ def is_revoked(user_id, token):
 
 
 class RevocableJWTAuthentication(JWTAuthentication):
-    """The JWT authentication, which also refuses the sign-ins that were revoked."""
+    """The JWT authentication, which also refuses the sign-ins that were revoked, and the staff ones
+    made without a two-factor code."""
 
     def get_user(self, validated_token):
         user = super().get_user(validated_token)
         if is_revoked(user.pk, validated_token):
             raise AuthenticationFailed(
                 "Your session has ended. Sign in again.", code="session_revoked"
+            )
+        if user.is_staff and not validated_token.get(MFA):
+            raise AuthenticationFailed(
+                "Sign in again, with the code of your authenticator app.",
+                code="two_factor_required",
             )
         return user
 

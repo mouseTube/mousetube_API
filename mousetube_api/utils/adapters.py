@@ -87,6 +87,12 @@ class MySocialAccountAdapter(DefaultSocialAccountAdapter):
                 query = urlencode({"account_status": state})
                 redirect_url = f"{protocol}://{domain}/account/login?{query}"
                 raise ImmediateHttpResponse(HttpResponseRedirect(redirect_url))
+            if user.is_staff:
+                # no code to ask here: an administrator signs in with the password and the code
+                query = urlencode({"two_factor": "password_required"})
+                raise ImmediateHttpResponse(
+                    HttpResponseRedirect(f"{protocol}://{domain}/account/login?{query}")
+                )
             update_last_login(
                 None, user
             )  # the password login does it through the JWT settings

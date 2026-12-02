@@ -1637,6 +1637,51 @@
     ]
    ],
    "cons": "<b>Unique</b>: (path, date)."
+  },
+  {
+   "id": "TwoFactor",
+   "g": "acc",
+   "col": 5,
+   "note": "Two-factor authentication (TOTP) of an administrator account.",
+   "fields": [
+    [
+     "user",
+     "fk → User",
+     "fo",
+     "Administrator account (one per account). Deleted with it (CASCADE).",
+     "User"
+    ],
+    [
+     "secret",
+     "char(32)",
+     "",
+     "Secret shared with the authenticator app (base32)."
+    ],
+    [
+     "confirmed",
+     "bool",
+     "",
+     "True once a first code was given back: until then the set-up is not finished."
+    ],
+    [
+     "last_step",
+     "bigint",
+     "",
+     "Newest code step used: a code is never accepted twice."
+    ],
+    [
+     "recovery_codes",
+     "json",
+     "",
+     "Hashes of the recovery codes not used yet (each works once)."
+    ],
+    [
+     "created_at",
+     "datetime",
+     "",
+     "When the set-up was started."
+    ]
+   ]
   }
  ]
 }

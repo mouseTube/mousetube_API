@@ -66,6 +66,28 @@ class Laboratory(models.Model):
         verbose_name_plural = "Laboratories"
 
 
+class TwoFactor(models.Model):
+    """The two-factor authentication (TOTP) of an administrator, see utils/two_factor.py.
+
+    shortcut: the secret is kept in clear (it must be read back to check a code); encrypt it if the
+    database is ever shared with something less trusted than the server.
+    """
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL, related_name="two_factor", on_delete=models.CASCADE
+    )
+    secret = models.CharField(max_length=32)
+    confirmed = models.BooleanField(default=False)  # a first code was given back
+    last_step = models.BigIntegerField(
+        default=0
+    )  # newest code used: none is accepted twice
+    recovery_codes = models.JSONField(default=list)  # sha256 of the codes not used yet
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.user} ({'on' if self.confirmed else 'not confirmed'})"
+
+
 class UserProfile(models.Model):
     """
     Extended profile information for a user.

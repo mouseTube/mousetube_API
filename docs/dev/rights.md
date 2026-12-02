@@ -22,6 +22,29 @@ all apply the same rules. Each rule below is checked by a test (see [Where the r
 An administrator may do everything a user may, and more. They moderate through the
 [review page and the Django admin](moderation.md); the catalog API also accepts their changes.
 
+!!! info "Two-factor authentication"
+    An **administrator** must: a staff account signs in with its password **and** the code of an authenticator app (Google
+    Authenticator, Aegis, Microsoft Authenticator...). At the first sign-in the API answers
+    `two_factor_setup_required` and a `setup_token`; `POST /auth/2fa/setup/` gives the secret to scan,
+    `POST /auth/2fa/confirm/` checks a first code and gives eight recovery codes, once. Then
+    `POST /auth/jwt/create/` takes the code in `otp` (an app code or a recovery code, each recovery code works
+    once). The tokens of a staff account carry `mfa`; without it the API refuses them (`RevocableJWTAuthentication`),
+    so a token made before this existed, or for an account that just became staff, is refused until the
+    account signs in again. The Django admin asks for the code too. Five wrong codes lock the account for
+    15 minutes. ORCID cannot sign in a staff account (there is no code to ask): it is sent to the password form.
+
+    **Optional for the other users.** From *Preferences* of the account page a user turns it on
+    (`POST /auth/2fa/enable/`, then `enable/confirm/` with a first code; `GET /auth/2fa/status/` tells where it
+    stands). Turning it on ends every sign-in made without a code, this one included, so the user signs in again with
+    it. From then on the sign-in asks the code like for an administrator. Turning it off (`POST /auth/2fa/disable/`)
+    asks the password and a code, and is refused to an administrator. ORCID still signs in a user who turned it on:
+    ORCID has its own two-factor authentication.
+
+    Lost phone and recovery codes: a superuser uses the action *Reset the two-factor authentication* of the
+    accounts in the Django admin, or `python manage.py reset_two_factor <username>`; the account sets it up
+    again at its next sign-in. Code: `utils/two_factor.py`, `two_factor_views.py`; tests:
+    `test_security.py` (`TwoFactorTests`).
+
 ## The statuses
 
 === "Catalog entries"
