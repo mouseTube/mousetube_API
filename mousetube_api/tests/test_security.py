@@ -5158,3 +5158,54 @@ class AutoPublishTests(FreshCache, TestCase):
         self.assertEqual(self.client_owner.delete(self.url).status_code, 204)
         self.session.refresh_from_db()
         self.assertEqual(self.session.auto_publish_state, "")
+
+
+@override_settings(CACHES=LOCMEM, REQUIRE_INSTITUTIONAL_EMAIL=False)
+class AccountHardeningTests(FreshCache, TestCase):
+    def setUp(self):
+        super().setUp()
+        self.bob = get_user_model().objects.create_user(
+            "bob", "bob@igbmc.fr", "Zx9!kqLm2p", is_active=True
+        )
+
+    def test_a_user_cannot_rename_himself(self):
+        client = APIClient()
+        client.force_authenticate(self.bob)
+        for route, body in (
+            (
+                "set_username",
+                {"current_password": "Zx9!kqLm2p", "new_username": "renamed"},
+            ),
+            ("reset_username", {"email": "bob@igbmc.fr"}),
+        ):
+            with self.subTest(route=route):
+                r = client.post(f"/auth/users/{route}/", body, format="json")
+                self.assertEqual(r.status_code, 403)
+        self.bob.refresh_from_db()
+        self.assertEqual(self.bob.username, "bob")
+
+    def test_a_username_with_look_alike_letters_is_refused(self):
+        r = APIClient().post(
+            "/auth/users/",
+            {
+                "username": "аdmin",
+                "email": "z@igbmc.fr",
+                "password": "Zx9!tr0ngPassw0rd#",
+            },
+            format="json",
+        )  # the first letter is Cyrillic
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("username", r.json())
+
+    def test_one_address_gets_one_reset_mail_a_minute_and_the_answer_is_the_same(self):
+        from django.core import mail
+
+        client = APIClient()
+        answers = {
+            client.post(
+                "/auth/users/reset_password/", {"email": email}, format="json"
+            ).status_code
+            for email in ("bob@igbmc.fr", "bob@igbmc.fr", "BOB@igbmc.fr", "no@igbmc.fr")
+        }
+        self.assertEqual(answers, {204})
+        self.assertEqual(len(mail.outbox), 1)

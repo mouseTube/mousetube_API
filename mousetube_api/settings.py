@@ -346,6 +346,13 @@ DJOSER = {
         "last_name",
         "orcid_proof",
     ],
+    # The username is not changed by its owner (the serializer says it is read-only): only an
+    # administrator may, by these routes.
+    "PERMISSIONS": {
+        "set_username": ["rest_framework.permissions.IsAdminUser"],
+        "username_reset": ["rest_framework.permissions.IsAdminUser"],
+        "username_reset_confirm": ["rest_framework.permissions.IsAdminUser"],
+    },
     "EMAIL": {
         "activation": "mousetube_api.utils.email_activation.CustomActivationEmail",
         "password_reset": "mousetube_api.utils.email_reset.CustomPasswordResetEmail",  # nosec B105
