@@ -338,3 +338,45 @@ class FileOfADraftTests(TestCase):
             404,
         )
         self.assertEqual(client.delete(f"/api/file/{pk}/").status_code, 404)
+
+
+class PublicIndexTests(TestCase):
+    """The list of addresses of the sitemap holds what a visitor may open, and nothing else."""
+
+    def test_only_what_a_visitor_may_open_is_listed_whoever_asks(self):
+        User = get_user_model()
+        owner = User.objects.create_user("own", "own@igbmc.fr", "x")
+        staff = User.objects.create_user("adm", "adm@igbmc.fr", "x", is_staff=True)
+        mine = {"created_by": owner}
+        kept_soft = Software.objects.create(
+            name="s1", type="recording", status="validated", **mine
+        )
+        Software.objects.create(name="s2", type="recording", status="draft", **mine)
+        kept_hw = Hardware.objects.create(
+            name="h1", type="microphone", status="validated", **mine
+        )
+        Hardware.objects.create(name="h2", type="microphone", status="draft", **mine)
+        dataset = Dataset.objects.create(name="d1", created_by=owner)
+        shared = RecordingSession.objects.create(
+            name="shared", status="shared", is_multiple=True, **mine
+        )
+        private = RecordingSession.objects.create(
+            name="draft", status="draft", is_multiple=True, **mine
+        )
+        kept_file = File.objects.create(name="a.wav", recording_session=shared, **mine)
+        File.objects.create(name="b.wav", recording_session=private, **mine)
+
+        for who in (None, owner, staff):  # a token changes nothing
+            client = APIClient()
+            if who:
+                client.force_authenticate(who)
+            body = client.get("/api/public-index/").json()
+            self.assertEqual(
+                body,
+                {
+                    "dataset": [dataset.pk],
+                    "file": [kept_file.pk],
+                    "software": [kept_soft.pk],
+                    "hardware": [kept_hw.pk],
+                },
+            )
