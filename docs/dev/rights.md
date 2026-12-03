@@ -40,6 +40,10 @@ An administrator may do everything a user may, and more. They moderate through t
     asks the password and a code, and is refused to an administrator. ORCID still signs in a user who turned it on:
     ORCID has its own two-factor authentication.
 
+    The requirement for administrators can be lifted with `ADMIN_TWO_FACTOR_REQUIRED=false` (see
+    [configuration](configuration.md)): an administrator is then like any user, and is asked the code only if they
+    turned it on. Empty or missing keeps it required.
+
     Lost phone and recovery codes: a superuser uses the action *Reset the two-factor authentication* of the
     accounts in the Django admin, or `python manage.py reset_two_factor <username>`; the account sets it up
     again at its next sign-in. Code: `utils/two_factor.py`, `two_factor_views.py`; tests:

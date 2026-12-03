@@ -17,6 +17,7 @@ from rest_framework_simplejwt.serializers import TokenRefreshSerializer
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from mousetube_api.models import UserProfile
+from mousetube_api.utils import two_factor
 
 IAT_MS = "iat_ms"
 MFA = "mfa"  # in the tokens of a staff account that gave its two-factor code
@@ -57,7 +58,7 @@ class RevocableJWTAuthentication(JWTAuthentication):
             raise AuthenticationFailed(
                 "Your session has ended. Sign in again.", code="session_revoked"
             )
-        if user.is_staff and not validated_token.get(MFA):
+        if two_factor.required(user) and not validated_token.get(MFA):
             raise AuthenticationFailed(
                 "Sign in again, with the code of your authenticator app.",
                 code="two_factor_required",

@@ -9,6 +9,7 @@ Code under GPL v3.0 licence
 
 from allauth.account.models import EmailAddress
 from django import forms
+from django.conf import settings
 from django.contrib import admin, messages
 from django.contrib.admin import helpers
 from django.contrib.admin.forms import AdminAuthenticationForm
@@ -471,16 +472,13 @@ class AccountRequestFilter(admin.SimpleListFilter):
 class TwoFactorAdminAuthenticationForm(AdminAuthenticationForm):
     """The login of the admin asks for the code of the authenticator app too."""
 
-    otp = forms.CharField(label="Authenticator code", strip=True)
+    otp = forms.CharField(label="Authenticator code", strip=True, required=False)
 
     def clean(self):
         cleaned = super().clean()
         user = self.get_user()
-        if user is not None:
-            if (
-                getattr(user, "two_factor", None) is None
-                or not user.two_factor.confirmed
-            ):
+        if user is not None and (two_factor.required(user) or two_factor.is_on(user)):
+            if not two_factor.is_on(user):
                 raise forms.ValidationError(
                     "Set up the two-factor authentication first: sign in on the website."
                 )
@@ -497,7 +495,11 @@ admin.site.login_form = TwoFactorAdminAuthenticationForm
 _has_permission = admin.site.has_permission
 # a session opened without the code (before this existed) is not enough either
 admin.site.has_permission = lambda request: bool(
-    _has_permission(request) and request.session.get(TWO_FACTOR_SESSION)
+    _has_permission(request)
+    and (
+        not settings.ADMIN_TWO_FACTOR_REQUIRED
+        or request.session.get(TWO_FACTOR_SESSION)
+    )
 )
 
 

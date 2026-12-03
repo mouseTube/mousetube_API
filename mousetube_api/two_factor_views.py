@@ -88,7 +88,7 @@ class TwoFactorStatusView(APIView):
         return Response(
             {
                 "enabled": two is not None,
-                "required": request.user.is_staff,
+                "required": two_factor.required(request.user),
                 "recovery_codes_left": len(two.recovery_codes) if two else 0,
             }
         )
@@ -120,7 +120,7 @@ class TwoFactorDisableView(APIView):
 
     def post(self, request):
         user = request.user
-        if user.is_staff:
+        if two_factor.required(user):
             raise serializers.ValidationError(
                 {"detail": "Two-factor authentication is required for administrators."}
             )

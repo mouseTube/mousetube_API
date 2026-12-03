@@ -5455,3 +5455,69 @@ class UserTwoFactorTests(FreshCache, TestCase):
         )
         self.assertEqual(response.status_code, 400)
         self.assertTrue(client.get("/auth/2fa/status/").data["required"])
+
+
+@override_settings(ADMIN_TWO_FACTOR_REQUIRED=False)
+class OptionalAdminTwoFactorTests(FreshCache, TestCase):
+    """ADMIN_TWO_FACTOR_REQUIRED=false: an administrator is like any user, the two-factor is a choice."""
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.staff = get_user_model().objects.create_user(
+            "boss", "b@x.org", "pw", is_staff=True
+        )
+
+    def login(self, **extra):
+        return APIClient().post(
+            "/auth/jwt/create/",
+            {"username": "boss", "password": "pw", **extra},
+            format="json",
+        )
+
+    def test_an_administrator_without_it_signs_in_and_works(self):
+        response = self.login()
+        self.assertEqual(response.status_code, 200)
+        client = APIClient()
+        client.credentials(HTTP_AUTHORIZATION=f"Bearer {response.data['access']}")
+        self.assertEqual(client.get("/api/review/").status_code, 200)
+        self.assertFalse(client.get("/auth/2fa/status/").data["required"])
+
+    def test_the_django_admin_asks_no_code_to_an_account_without_it(self):
+        client = APIClient()
+        done = client.post(
+            "/admin/login/", {"username": "boss", "password": "pw", "next": "/admin/"}
+        )
+        self.assertEqual(done.status_code, 302)
+        self.assertEqual(client.get("/admin/").status_code, 200)
+
+    def test_one_who_turned_it_on_is_still_asked_the_code_and_may_turn_it_off(self):
+        from mousetube_api.models import TwoFactor
+        from mousetube_api.utils import two_factor
+
+        codes, hashes = two_factor.new_recovery_codes()
+        TwoFactor.objects.create(
+            user=self.staff,
+            secret=two_factor.new_secret(),
+            confirmed=True,
+            recovery_codes=hashes,
+        )
+        self.assertEqual(self.login().status_code, 401)
+        ok = self.login(otp=codes[0])
+        self.assertEqual(ok.status_code, 200)
+        client = APIClient()
+        client.credentials(HTTP_AUTHORIZATION=f"Bearer {ok.data['access']}")
+        off = client.post(
+            "/auth/2fa/disable/", {"password": "pw", "code": codes[1]}, format="json"
+        )
+        self.assertEqual(off.status_code, 204)
+
+
+class AdminTwoFactorSettingTests(SimpleTestCase):
+    """Empty or missing means required: only an explicit false turns it off."""
+
+    def test_the_default_is_required(self):
+        from django.conf import settings
+
+        self.assertTrue(
+            settings.ADMIN_TWO_FACTOR_REQUIRED
+        )  # the test environment sets nothing
