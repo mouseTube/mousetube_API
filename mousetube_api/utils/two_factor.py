@@ -14,6 +14,7 @@ import struct
 import time
 from urllib.parse import quote
 
+from django.conf import settings
 from django.core import signing
 from django.core.cache import cache
 
@@ -27,6 +28,17 @@ LOCK_SECONDS = (
 )  # ...for this long (the per-IP limit alone does not stop many addresses)
 SETUP_TOKEN_SECONDS = 15 * 60
 _SETUP_SALT = "two-factor-setup"
+
+
+def is_on(user):
+    """True when this account turned the two-factor on (a first code was given back)."""
+    two = getattr(user, "two_factor", None)
+    return two is not None and two.confirmed
+
+
+def required(user):
+    """True for an administrator, unless ADMIN_TWO_FACTOR_REQUIRED is turned off."""
+    return user.is_staff and settings.ADMIN_TWO_FACTOR_REQUIRED
 
 
 def new_secret():

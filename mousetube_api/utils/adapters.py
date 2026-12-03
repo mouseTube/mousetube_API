@@ -14,6 +14,7 @@ from django.http import HttpResponseRedirect
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from mousetube_api.models import UserProfile
+from mousetube_api.utils import two_factor
 from mousetube_api.utils.email_domains import is_personal_email
 from mousetube_api.utils.orcid_proof import make_orcid_proof
 from mousetube_api.utils.registration import email_is_verified
@@ -87,7 +88,7 @@ class MySocialAccountAdapter(DefaultSocialAccountAdapter):
                 query = urlencode({"account_status": state})
                 redirect_url = f"{protocol}://{domain}/account/login?{query}"
                 raise ImmediateHttpResponse(HttpResponseRedirect(redirect_url))
-            if user.is_staff:
+            if two_factor.required(user):
                 # no code to ask here: an administrator signs in with the password and the code
                 query = urlencode({"two_factor": "password_required"})
                 raise ImmediateHttpResponse(

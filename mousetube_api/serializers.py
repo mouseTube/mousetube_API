@@ -177,17 +177,16 @@ class PendingAwareTokenObtainPairSerializer(TokenObtainPairSerializer):
 
     def validate(self, attrs):
         data = self._validate_password(attrs)
-        two = getattr(self.user, "two_factor", None)
-        if self.user.is_staff or (two is not None and two.confirmed):
+        if two_factor.required(self.user) or two_factor.is_on(self.user):
             data = self._with_two_factor(data, attrs.get("otp"))
         return data
 
     def _with_two_factor(self, data, code):
-        """The code of the authenticator app, asked of a staff account (it must have one) and of
-        any account that turned it on: the tokens then carry `mfa`."""
+        """The code of the authenticator app, asked of a staff account (it must have one, unless
+        ADMIN_TWO_FACTOR_REQUIRED is off) and of any account that turned it on: the tokens then
+        carry `mfa`."""
         user = self.user
-        two = getattr(user, "two_factor", None)
-        if two is None or not two.confirmed:
+        if not two_factor.is_on(user):
             raise AuthenticationFailed(
                 {
                     "detail": "Set up the two-factor authentication of this account first.",

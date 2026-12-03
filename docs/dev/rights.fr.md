@@ -41,6 +41,10 @@ Un administrateur peut tout ce que peut un utilisateur, et plus. Il modère par 
     (`POST /auth/2fa/disable/`) demande le mot de passe et un code, et est refusé à un administrateur. ORCID
     connecte toujours un utilisateur qui l'a activée : ORCID a sa propre double authentification.
 
+    L'obligation pour les administrateurs se lève avec `ADMIN_TWO_FACTOR_REQUIRED=false` (voir
+    [configuration](configuration.fr.md)) : un administrateur est alors comme un utilisateur, et le code ne lui est
+    demandé que s'il l'a activée. Vide ou absent la garde obligatoire.
+
     Téléphone et codes de secours perdus : un superutilisateur utilise l'action *Reset the two-factor
     authentication* des comptes dans l'admin Django, ou `python manage.py reset_two_factor <identifiant>` ; le
     compte la reconfigure à sa prochaine connexion. Code : `utils/two_factor.py`, `two_factor_views.py` ; tests :

@@ -289,6 +289,12 @@ SPECTACULAR_SETTINGS = {
 
 SITE_ID = 1
 
+# Two-factor authentication is required for the administrators (staff accounts). Only an explicit "false"
+# (or 0, no, off) turns that off: empty or missing = required. Whoever turned it on is still asked the code.
+ADMIN_TWO_FACTOR_REQUIRED = env.str(
+    "ADMIN_TWO_FACTOR_REQUIRED", default=""
+).strip().lower() not in ("false", "0", "no", "off", "n")
+
 # Registration is refused for personal addresses (gmail, outlook...), see utils/email_domains.py.
 # Set to false in local development if you only have a personal address.
 REQUIRE_INSTITUTIONAL_EMAIL = env.bool("REQUIRE_INSTITUTIONAL_EMAIL", default=True)
