@@ -13,6 +13,7 @@ from django.contrib.auth.models import User
 from django.contrib.contenttypes.models import ContentType
 from django.core import signing
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.core.validators import URLValidator
 from django.db import transaction
 from django.db.models import Count, Q
 from django_countries.serializer_fields import CountryField
@@ -62,6 +63,8 @@ from .models import (
     File,
     Hardware,
     Laboratory,
+    News,
+    NewsSettings,
     OntologyTerm,
     PageView,
     Protocol,
@@ -1690,3 +1693,23 @@ class TrackPageSerializer(serializers.Serializer):
         if not value.startswith("/") or any(c.isspace() or ord(c) < 32 for c in value):
             raise serializers.ValidationError("Invalid path.")
         return normalize_page_path(value)
+
+
+class NewsSerializer(serializers.ModelSerializer):
+    # declared: DRF drops the URL validator of the model field, and its own one accepts ftp
+    link = serializers.URLField(
+        required=False,
+        allow_blank=True,
+        max_length=500,
+        validators=[URLValidator(schemes=["http", "https"])],
+    )
+
+    class Meta:
+        model = News
+        fields = ["id", "date", "title", "text", "link", "is_published"]
+
+
+class NewsSettingsSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = NewsSettings
+        fields = ["home_count", "home_display"]

@@ -228,6 +228,7 @@ administrateurs.
 |---|---|
 | **Admin Django** (`/admin/`) | Modération de chaque type, comptes, dépôts. Enregistrer une session comme *shared* valide ce qu'elle utilise. |
 | **`/api/review/…`** | La page Review du site : liste ce qui attend, valide ou renvoie, demandes de compte. 403 pour tous les autres. |
+| **`/api/news-admin/…`** | La page où s'écrivent les actualités du site : ajouter, modifier, supprimer, brouillons compris, et choisir combien l'accueil en montre et comment (`settings/`). 403 pour tous les autres ; `/api/news/` (toutes), `/api/news/<id>/` (une) et `/api/news/home/` (les dernières) donnent à chacun les publiées. |
 | **`/api/admin/link-check/`** | Vérification des liens de téléchargement. |
 | **Jeux de données** | Créer, modifier et supprimer sont réservés aux administrateurs ; la lecture est ouverte (une session en brouillon placée dans un jeu reste privée). |
 | **Espèces** | Créer, modifier, supprimer. |

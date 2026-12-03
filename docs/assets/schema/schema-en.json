@@ -1682,6 +1682,64 @@
      "When the set-up was started."
     ]
    ]
+  },
+  {
+   "id": "News",
+   "g": "oth",
+   "col": 5,
+   "note": "News of the home page, written by an administrator.",
+   "fields": [
+    [
+     "date",
+     "date",
+     "",
+     "Date shown with the news; the newest first."
+    ],
+    [
+     "text",
+     "text",
+     "",
+     "Plain text of the news; [words](https://…) makes a link."
+    ],
+    [
+     "link",
+     "url",
+     "",
+     "Optional web address (http or https), an external website, shown with an external-link icon."
+    ],
+    [
+     "is_published",
+     "bool",
+     "",
+     "Unchecked: a draft, only seen by administrators."
+    ],
+    [
+     "title",
+     "char(200)",
+     "",
+     "Title of the news."
+    ]
+   ]
+  },
+  {
+   "id": "NewsSettings",
+   "g": "oth",
+   "col": 5,
+   "note": "How the home page shows the news (one row at most).",
+   "fields": [
+    [
+     "home_count",
+     "smallint",
+     "",
+     "Number of news on the home page (1 to 12)."
+    ],
+    [
+     "home_display",
+     "char(10)",
+     "",
+     "list, cards or carousel."
+    ]
+   ]
   }
  ]
 }

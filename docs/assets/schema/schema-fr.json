@@ -1682,6 +1682,64 @@
      "Moment où la configuration a été commencée."
     ]
    ]
+  },
+  {
+   "id": "News",
+   "g": "oth",
+   "col": 5,
+   "note": "Actualités de la page d'accueil, écrites par un administrateur.",
+   "fields": [
+    [
+     "date",
+     "date",
+     "",
+     "Date affichée avec l'actualité ; la plus récente en premier."
+    ],
+    [
+     "text",
+     "text",
+     "",
+     "Texte simple de l'actualité ; [mots](https://…) fait un lien."
+    ],
+    [
+     "link",
+     "url",
+     "",
+     "Adresse web facultative (http ou https), un site externe, affiché avec une icône de lien externe."
+    ],
+    [
+     "is_published",
+     "bool",
+     "",
+     "Décochée : un brouillon, vu des seuls administrateurs."
+    ],
+    [
+     "title",
+     "char(200)",
+     "",
+     "Titre de l'actualité."
+    ]
+   ]
+  },
+  {
+   "id": "NewsSettings",
+   "g": "oth",
+   "col": 5,
+   "note": "Présentation des actualités sur la page d'accueil (une ligne au plus).",
+   "fields": [
+    [
+     "home_count",
+     "smallint",
+     "",
+     "Nombre d'actualités sur l'accueil (1 à 12)."
+    ],
+    [
+     "home_display",
+     "char(10)",
+     "",
+     "list (liste), cards (cartes) ou carousel."
+    ]
+   ]
   }
  ]
 }

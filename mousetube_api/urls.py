@@ -34,6 +34,12 @@ from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 from rest_framework.routers import DefaultRouter
 
 from .account_views import CustomUserViewSet
+from .news_views import (
+    HomeNewsView,
+    NewsAdminViewSet,
+    NewsDetailView,
+    NewsListView,
+)
 from .profile_views import MyDataView, MyStatsView, UnlinkOrcidView
 from .review import ReviewDecisionView, ReviewListView, ReviewSummaryView
 from .two_factor_views import (
@@ -117,6 +123,7 @@ router.register(r"software", SoftwareViewSet, basename="software")
 router.register(r"favorite", FavoriteViewSet, basename="favorite")
 router.register(r"dataset", DatasetViewSet, basename="dataset")
 router.register(r"contact", ContactViewSet, basename="contact")
+router.register(r"news-admin", NewsAdminViewSet, basename="news-admin")
 
 urlpatterns = [
     path(
@@ -153,6 +160,9 @@ urlpatterns = [
         UserProfileDetailAPIView.as_view(),
         name="user_profile-detail",
     ),
+    path("api/news/", NewsListView.as_view(), name="news"),
+    path("api/news/home/", HomeNewsView.as_view(), name="news-home"),
+    path("api/news/<int:pk>/", NewsDetailView.as_view(), name="news-detail"),
     path("api/public-index/", PublicIndexView.as_view(), name="public-index"),
     path("api/file/", FileAPIView.as_view(), name="file"),
     path("api/file/<int:file_id>/status/", file_task_status, name="file-status"),

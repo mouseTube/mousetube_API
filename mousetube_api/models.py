@@ -11,7 +11,9 @@ from django.conf import settings
 from django.contrib.contenttypes.fields import GenericForeignKey
 from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import ValidationError
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
+from django.utils import timezone
 from django_countries.fields import CountryField
 
 
@@ -86,6 +88,43 @@ class TwoFactor(models.Model):
 
     def __str__(self):
         return f"{self.user} ({'on' if self.confirmed else 'not confirmed'})"
+
+
+class News(models.Model):
+    """A news of the home page, written by an administrator in the "News" page of the site."""
+
+    date = models.DateField(default=timezone.localdate)
+    title = models.CharField(max_length=200)
+    # plain text; [words](https://...) is a link
+    text = models.TextField(max_length=2000)
+    link = models.URLField(
+        max_length=500, blank=True
+    )  # http(s) only, see the serializer
+    is_published = models.BooleanField(default=True)  # unchecked: a draft
+
+    class Meta:
+        ordering = ["-date", "-id"]
+        verbose_name_plural = "news"
+
+    def __str__(self):
+        return f"{self.date} {self.title}"
+
+
+class NewsSettings(models.Model):
+    """How the home page shows the news, chosen by an administrator. One row at most (pk=1)."""
+
+    DISPLAYS = [("list", "List"), ("cards", "Cards"), ("carousel", "Carousel")]
+
+    home_count = models.PositiveSmallIntegerField(
+        default=3, validators=[MinValueValidator(1), MaxValueValidator(12)]
+    )
+    home_display = models.CharField(max_length=10, choices=DISPLAYS, default="carousel")
+
+    class Meta:
+        verbose_name_plural = "news settings"
+
+    def __str__(self):
+        return f"{self.home_count} news, {self.home_display}"
 
 
 class UserProfile(models.Model):

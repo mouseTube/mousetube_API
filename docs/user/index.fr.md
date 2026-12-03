@@ -5,8 +5,8 @@ enregistrement est accompagné de ce qu'il faut pour le comprendre et le réutil
 le matériel et les personnes qui l'ont réalisé.
 
 <figure markdown>
-  ![La page d'accueil de mouseTube : un titre, le nombre d'enregistrements disponibles et des raccourcis vers les vocalisations, les jeux de données, les logiciels, le matériel et les dépôts](../assets/img/home.png)
-  <figcaption>La page d'accueil. La barre du haut mène à toutes les parties du site.</figcaption>
+  ![La page d'accueil de mouseTube : un titre, le nombre d'enregistrements disponibles et des raccourcis vers les vocalisations, les jeux de données, les logiciels, le matériel et les dépôts, puis les dernières actualités](../assets/img/home.png)
+  <figcaption>La page d'accueil. La barre du haut mène à toutes les parties du site ; <strong>News</strong> liste toutes les actualités.</figcaption>
 </figure>
 
 !!! info "Le site est en anglais"
