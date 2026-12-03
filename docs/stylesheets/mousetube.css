@@ -204,7 +204,7 @@
   background: var(--mt-red);
 }
 .md-typeset .mt-hero h1 {
-  font-size: clamp(1.9rem, 4.6vw, 3rem);
+  font-size: clamp(1.4rem, 2.8vw, 1.9rem);
   line-height: 1.12;
   margin: 0.4rem 0 0.8rem;
 }
@@ -216,9 +216,14 @@
   font-style: normal;
 }
 .mt-hero p.lead {
-  font-size: 1.05rem;
+  font-size: 0.8rem;
   max-width: 46rem;
   color: var(--md-default-fg-color--light);
+}
+
+/* the home page only: its text at the size of the menu (the other pages keep the usual one) */
+.md-typeset:has(> .mt-hero) {
+  font-size: 0.7rem;
 }
 
 /* tables: light header, readable rows */
