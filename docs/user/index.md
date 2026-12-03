@@ -4,8 +4,8 @@ mouseTube is an open database of **raw recordings of rodent ultrasonic vocalizat
 what you need to understand and reuse it: the protocol, the animals, the equipment and the people behind it.
 
 <figure markdown>
-  ![The home page of mouseTube: a headline, the number of recordings available and shortcuts to vocalizations, datasets, software, hardware and repositories](../assets/img/home.png)
-  <figcaption>The home page. The top bar leads to every part of the site.</figcaption>
+  ![The home page of mouseTube: a headline, the number of recordings available and shortcuts to vocalizations, datasets, software, hardware and repositories, then the latest news](../assets/img/home.png)
+  <figcaption>The home page. The top bar leads to every part of the site; <strong>News</strong> lists all the news.</figcaption>
 </figure>
 
 ## What do you want to do?
