@@ -1703,10 +1703,24 @@ class NewsSerializer(serializers.ModelSerializer):
         max_length=500,
         validators=[URLValidator(schemes=["http", "https"])],
     )
+    # read only: an image is sent to /api/news-admin/<id>/image/, which writes it again
+    image = serializers.SerializerMethodField()
 
     class Meta:
         model = News
-        fields = ["id", "date", "title", "text", "link", "is_published"]
+        fields = [
+            "id",
+            "date",
+            "title",
+            "text",
+            "link",
+            "is_published",
+            "image",
+            "image_alt",
+        ]
+
+    def get_image(self, news) -> str | None:
+        return news.image.url if news.image else None
 
 
 class NewsSettingsSerializer(serializers.ModelSerializer):

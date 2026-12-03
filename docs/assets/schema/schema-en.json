@@ -1699,7 +1699,7 @@
      "text",
      "text",
      "",
-     "Plain text of the news; [words](https://…) makes a link."
+     "Text of the news; simple formatting marks, lists, subheadings and links."
     ],
     [
      "link",
@@ -1718,6 +1718,18 @@
      "char(200)",
      "",
      "Title of the news."
+    ],
+    [
+     "image",
+     "image",
+     "",
+     "Optional picture, shown on the news pages; written again as WebP without its metadata."
+    ],
+    [
+     "image_alt",
+     "char(200)",
+     "",
+     "Description of the picture, for screen readers."
     ]
    ]
   },

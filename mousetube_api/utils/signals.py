@@ -5,7 +5,13 @@ from django.core.exceptions import ObjectDoesNotExist
 from django.db.models.signals import post_delete, post_save, pre_save
 from django.dispatch import receiver
 
-from mousetube_api.models import Software, SoftwareVersion, UserProfile, UsvDetection
+from mousetube_api.models import (
+    News,
+    Software,
+    SoftwareVersion,
+    UserProfile,
+    UsvDetection,
+)
 from mousetube_api.utils.sessions import revoke_sessions
 
 User = get_user_model()
@@ -59,3 +65,10 @@ def delete_stored_table(sender, instance, **kwargs):
     """The table kept to be sent to the repository goes with its row (no orphan on the disk)."""
     if instance.original:
         instance.original.delete(save=False)
+
+
+@receiver(post_delete, sender=News)
+def delete_news_image(sender, instance, **kwargs):
+    """The image goes with its news (no orphan, and nothing left to read at its address)."""
+    if instance.image:
+        instance.image.delete(save=False)

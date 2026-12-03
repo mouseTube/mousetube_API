@@ -1699,7 +1699,7 @@
      "text",
      "text",
      "",
-     "Texte simple de l'actualité ; [mots](https://…) fait un lien."
+     "Texte de l'actualité ; mise en forme simple, listes, sous-titres et liens."
     ],
     [
      "link",
@@ -1718,6 +1718,18 @@
      "char(200)",
      "",
      "Titre de l'actualité."
+    ],
+    [
+     "image",
+     "image",
+     "",
+     "Image facultative, montrée sur les pages d'actualités ; réécrite en WebP sans ses métadonnées."
+    ],
+    [
+     "image_alt",
+     "char(200)",
+     "",
+     "Description de l'image, pour les lecteurs d'écran."
     ]
    ]
   },

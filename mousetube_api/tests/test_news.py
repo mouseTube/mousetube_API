@@ -1,7 +1,13 @@
 """The news: public reading of the published ones, writing and settings by administrators only."""
 
+import tempfile
+from io import BytesIO
+from unittest import mock
+
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import TestCase, override_settings
+from PIL import Image
 from rest_framework.test import APIClient
 
 from mousetube_api.models import News
@@ -118,3 +124,94 @@ class NewsTests(TestCase):
         ):
             answer = self.client.post("/api/news-admin/", bad, format="json")
             self.assertEqual(answer.status_code, 400, bad)
+
+
+def picture(kind="JPEG", size=(40, 20), **options):
+    out = BytesIO()
+    Image.new("RGB", size, "red").save(out, kind, **options)
+    return SimpleUploadedFile(f"My photo.{kind.lower()}", out.getvalue())
+
+
+class NewsImageTests(TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        media = override_settings(MEDIA_ROOT=folder.name)
+        media.enable()
+        self.addCleanup(media.disable)
+        User = get_user_model()
+        self.user = User.objects.create_user("u", "u@igbmc.fr", "x")
+        self.admin = User.objects.create_user("a", "a@igbmc.fr", "x", is_staff=True)
+        self.client = APIClient()
+        self.client.force_authenticate(self.admin)
+        self.news = News.objects.create(title="t", text="x")
+        self.url = f"/api/news-admin/{self.news.pk}/image/"
+
+    def send(self, upload):
+        return self.client.post(self.url, {"image": upload}, format="multipart")
+
+    def stored(self):
+        self.news.refresh_from_db()
+        return self.news.image
+
+    def test_administrators_only(self):
+        for user, status in ((None, 401), (self.user, 403)):
+            self.client.force_authenticate(user)
+            self.assertEqual(self.send(picture()).status_code, status)
+            self.assertEqual(self.client.delete(self.url).status_code, status)
+        self.assertFalse(self.stored())
+
+    def test_only_the_pixels_are_kept(self):
+        exif = Image.Exif()
+        exif[0x0112] = 6  # orientation: to be turned a quarter
+        exif[0x010F] = "SecretCamera"
+        upload = picture(size=(2000, 1000), exif=exif)
+        answer = self.send(SimpleUploadedFile("p.jpg", upload.read() + b"<script>"))
+        self.assertEqual(answer.status_code, 200)
+        image = self.stored()
+        self.assertRegex(image.name, r"^news/[0-9a-f]{32}\.webp$")
+        self.assertEqual(answer.data["image"], f"/media/{image.name}")
+        written = image.read()
+        for hidden in (b"SecretCamera", b"<script>", b"EXIF"):
+            self.assertNotIn(hidden, written)
+        with Image.open(BytesIO(written)) as kept:
+            self.assertEqual((kept.format, kept.size), ("WEBP", (800, 1600)))
+
+    def test_what_is_not_a_small_picture_is_refused(self):
+        svg = b'<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"/>'
+        for upload in (
+            SimpleUploadedFile("a.svg", svg),
+            SimpleUploadedFile("a.jpg", b"<html>"),
+            SimpleUploadedFile("a.jpg", picture().read()[:100]),  # cut off
+            picture("GIF"),
+            SimpleUploadedFile("a.jpg", b"0" * (5 * 1024 * 1024 + 1)),
+            "not a file",
+        ):
+            self.assertEqual(self.send(upload).status_code, 400)
+        with mock.patch("mousetube_api.utils.news_image.MAX_PIXELS", 100):
+            self.assertEqual(self.send(picture()).status_code, 400)
+        self.assertFalse(self.stored())
+
+    def test_no_file_is_left_behind(self):
+        self.send(picture())
+        first = self.stored().name
+        storage = self.news.image.storage
+        self.send(picture("PNG"))
+        second = self.stored().name
+        self.assertFalse(storage.exists(first))
+        self.assertTrue(storage.exists(second))
+        self.assertEqual(self.client.delete(self.url).status_code, 200)
+        self.assertFalse(storage.exists(second))
+        self.send(picture())
+        last = self.stored().name
+        self.client.delete(f"/api/news-admin/{self.news.pk}/")
+        self.assertFalse(storage.exists(last))
+
+    def test_the_other_fields_do_not_set_the_image(self):
+        changed = {"title": "t2", "text": "x", "image": "/media/x", "image_alt": "alt"}
+        answer = self.client.put(
+            f"/api/news-admin/{self.news.pk}/", changed, format="json"
+        )
+        self.assertEqual(answer.status_code, 200)
+        self.assertFalse(self.stored())
+        self.assertEqual(self.news.image_alt, "alt")

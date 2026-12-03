@@ -6,6 +6,7 @@ The rights are checked here, not in the website: the "News" page is only a door 
 from drf_spectacular.utils import extend_schema
 from rest_framework.decorators import action
 from rest_framework.generics import ListAPIView, RetrieveAPIView
+from rest_framework.parsers import MultiPartParser
 from rest_framework.permissions import AllowAny, IsAdminUser
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -13,6 +14,7 @@ from rest_framework.viewsets import ModelViewSet
 
 from mousetube_api.models import News, NewsSettings
 from mousetube_api.serializers import NewsSerializer, NewsSettingsSerializer
+from mousetube_api.utils.news_image import clean_picture
 
 
 def news_settings():
@@ -75,3 +77,19 @@ class NewsAdminViewSet(ModelViewSet):
         serializer.is_valid(raise_exception=True)
         serializer.save()
         return Response(serializer.data)
+
+    @extend_schema(exclude=True)
+    @action(detail=True, methods=["post", "delete"], parser_classes=[MultiPartParser])
+    def image(self, request, pk=None):
+        """Send (or replace) the image of a news, or remove it."""
+        news = self.get_object()
+        old = news.image.name
+        news.image = (
+            clean_picture(request.FILES.get("image"))
+            if request.method == "POST"
+            else ""
+        )
+        news.save(update_fields=["image"])
+        if old:
+            news.image.storage.delete(old)  # no orphan on the disk
+        return Response(NewsSerializer(news).data)

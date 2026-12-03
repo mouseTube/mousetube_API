@@ -95,12 +95,15 @@ class News(models.Model):
 
     date = models.DateField(default=timezone.localdate)
     title = models.CharField(max_length=200)
-    # plain text; [words](https://...) is a link
+    # plain text with a few marks: **bold**, [words](https://...), "- " lists...
     text = models.TextField(max_length=2000)
     link = models.URLField(
         max_length=500, blank=True
     )  # http(s) only, see the serializer
     is_published = models.BooleanField(default=True)  # unchecked: a draft
+    # written by utils/news_image.py only; shown on the news pages, not on the home page
+    image = models.ImageField(blank=True, upload_to="news")
+    image_alt = models.CharField(max_length=200, blank=True)  # for screen readers
 
     class Meta:
         ordering = ["-date", "-id"]

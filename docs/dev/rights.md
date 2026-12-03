@@ -227,7 +227,7 @@ administrators.
 |---|---|
 | **Django admin** (`/admin/`) | Moderation of every type, accounts, repositories. Saving a session as *shared* validates what it uses. |
 | **`/api/review/…`** | The review page of the website: lists what waits, validates or sends back, accounts requests. 403 for everybody else. |
-| **`/api/news-admin/…`** | The page where the website's news are written: add, change, delete, drafts included, and choose how many the home page shows and how (`settings/`). 403 for everybody else; `/api/news/` (all), `/api/news/<id>/` (one) and `/api/news/home/` (the latest) give anyone the published ones. |
+| **`/api/news-admin/…`** | The page where the website's news are written: add, change, delete, drafts included, and choose how many the home page shows and how (`settings/`), send or remove the image of a news (`<id>/image/`: JPEG, PNG or WebP up to 5 MB, written again without its metadata, under a random name). 403 for everybody else; `/api/news/` (all), `/api/news/<id>/` (one) and `/api/news/home/` (the latest) give anyone the published ones. |
 | **`/api/admin/link-check/`** | Check of the download links. |
 | **Datasets** | Create, change and delete are administrator-only; reading is open (a draft session put in a dataset stays private). |
 | **Species** | Create, change, delete. |
