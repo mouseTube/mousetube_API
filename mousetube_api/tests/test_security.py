@@ -1796,6 +1796,24 @@ def _fake_vocabularies(url, params=None, **kwargs):
         def json(self):
             return self.payload
 
+    if url.endswith("/mousemine/service/search"):
+        strains = [
+            ("MGI:3028467", "C57BL/6J"),
+            ("MGI:5529306", "C57BL/6N-Adck2<tm1(KOMP)Vlcg>/J"),
+            ("MGI:5652010", "involves: C57BL/6"),
+            ("MGI:2159747", "Taken/J"),
+        ]
+        return Reply(
+            {
+                "results": [
+                    {"fields": {"primaryIdentifier": curie, "name": name}}
+                    for curie, name in strains
+                ]
+            }
+        )
+    if url.endswith("/mousemine/service/query/results"):
+        known = "MGI:5529306" in params["query"]
+        return Reply({"results": [["MGI:5529306", "C57BL/6N-Adck2"]] if known else []})
     if "/ols4/api/search" in url:
         return Reply(
             {
@@ -1811,8 +1829,19 @@ def _fake_vocabularies(url, params=None, **kwargs):
                 }
             }
         )
+    if url.endswith("/hierarchicalAncestors"):
+        # EFO files its strains under the species; a measurement is somewhere else
+        above = "EFO_0802247" not in url
+        return Reply(
+            {
+                "_embedded": {
+                    "terms": [{"obo_id": "NCBITaxon:10088" if above else "EFO:0001444"}]
+                }
+            }
+        )
     if "/ols4/api/ontologies/" in url:
         terms = {
+            "EFO:0802247": ("aarF protein kinase 4 measurement", "efo"),
             "MmusDv:0000092": ("postnatal stage", "mmusdv"),
             "NBO:0000037": ("vocalization behavior", "nbo"),
             "CHEBI:27732": ("caffeine", "chebi"),
@@ -2266,6 +2295,70 @@ class OntologyTests(FreshCache, TestCase):
                 ontologies.search("sex", "female")
                 self.assertEqual(get.call_args.kwargs["timeout"], 30)
         cache.clear()
+
+    def test_a_term_of_efo_which_is_not_a_strain_is_refused(self):
+        from unittest import mock
+
+        from mousetube_api.utils import ontologies
+
+        with mock.patch(self.PATCH, side_effect=_fake_vocabularies):
+            self.assertEqual(
+                ontologies.lookup("strain", "EFO:0022397")["label"], "C57BL/6"
+            )
+            with self.assertRaisesRegex(ontologies.OntologyError, "is not a strain"):
+                ontologies.lookup("strain", "EFO:0802247")
+        with mock.patch.object(
+            ontologies, "_get", return_value={"response": {"docs": []}}
+        ) as get:
+            ontologies.search("strain", "aarF")
+            ontologies.search("strain", "sprague", ontology="rs")
+        self.assertIn("NCBITaxon_10088", get.call_args_list[0].kwargs["allChildrenOf"])
+        self.assertNotIn("allChildrenOf", get.call_args_list[1].kwargs)
+
+    def test_mousemine_adds_the_mouse_strains_not_known_yet(self):
+        from unittest import mock
+
+        from mousetube_api.models import Species, Strain
+
+        Strain.objects.create(
+            name="taken/J", background="b", species=Species.objects.first()
+        )
+        with mock.patch(self.PATCH, side_effect=_fake_vocabularies):
+            mouse = self.client_u.get("/api/ontology/search/?field=strain&q=C57")
+            rat = self.client_u.get(
+                "/api/ontology/search/?field=strain&q=C57&ontology=rs"
+            )
+        found = [(t["ontology"], t["curie"]) for t in mouse.json()["results"]]
+        # no "involves:" record, no strain that is already here; the rats: not MouseMine
+        self.assertEqual(
+            [curie for source, curie in found if source == "mgi"],
+            ["MGI:3028467", "MGI:5529306"],
+        )
+        self.assertNotIn("mgi", [t["ontology"] for t in rat.json()["results"]])
+
+    def test_a_strain_of_mgi_is_checked_at_mousemine(self):
+        from unittest import mock
+
+        from mousetube_api.utils import ontologies
+
+        with mock.patch(self.PATCH, side_effect=_fake_vocabularies):
+            term = ontologies.get_or_create_term("strain", "MGI:5529306")
+            with self.assertRaisesRegex(ontologies.OntologyError, "not a strain"):
+                ontologies.lookup("strain", "MGI:1")
+        self.assertEqual(
+            (term.ontology, term.iri),
+            ("mgi", "https://www.informatics.jax.org/strain/MGI:5529306"),
+        )
+
+    def test_the_search_goes_on_when_mousemine_is_down(self):
+        from unittest import mock
+
+        import requests
+
+        from mousetube_api.utils import ontologies
+
+        with mock.patch(self.PATCH, side_effect=requests.ConnectionError):
+            self.assertEqual(ontologies.mouse_strains("C57"), [])
 
     def test_the_vocabulary_can_be_chosen_for_the_search(self):
         from unittest import mock

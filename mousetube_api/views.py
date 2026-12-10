@@ -316,20 +316,33 @@ class OntologySearchView(APIView):
                 {"field": f"One of: {', '.join(sorted(ontologies.FIELDS))}."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+        text = request.query_params.get("q", "")
+        ontology = request.query_params.get("ontology")
         try:
-            terms = ontologies.search(
-                field,
-                request.query_params.get("q", ""),
-                ontology=request.query_params.get("ontology"),
-            )
+            terms = ontologies.search(field, text, ontology=ontology)
         except ontologies.OntologyError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_502_BAD_GATEWAY)
+        if field == "strain" and ontology != "rs":  # rats are not in MouseMine
+            terms = terms + self._more_mouse_strains(text, terms)
         return Response(
             {
                 "vocabulary": ontologies.FIELDS[field]["name"],
                 "results": terms,
             }
         )
+
+    @staticmethod
+    def _more_mouse_strains(text, offered):
+        """Those of MGI whose name is not offered already, nor the name of a strain we have."""
+        found = ontologies.mouse_strains(text)
+        names = [term["label"] for term in found]
+        taken = {term["label"].casefold() for term in offered} | {
+            name.casefold()
+            for name in Strain.objects.filter(name__in=names).values_list(
+                "name", flat=True
+            )
+        }
+        return [term for term in found if term["label"].casefold() not in taken]
 
 
 # ----------------------------
