@@ -98,6 +98,7 @@ from mousetube_api.utils.publication import (
     approve_auto_publish,
     reset_auto_publish,
 )
+from mousetube_api.utils.registration import registration_open
 from mousetube_api.utils.repository import (
     build_repository_metadata_payload,
     default_repository,
@@ -413,6 +414,7 @@ def personal_email_domains(request):
     return Response(
         {
             "enforced": settings.REQUIRE_INSTITUTIONAL_EMAIL,
+            "registration_open": registration_open(),
             "domains": sorted(PERSONAL_EMAIL_DOMAINS),
         }
     )
