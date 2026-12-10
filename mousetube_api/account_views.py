@@ -5,7 +5,10 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from mousetube_api.utils import email_change
-from mousetube_api.utils.registration import confirm_email_and_notify_admin
+from mousetube_api.utils.registration import (
+    confirm_email_and_notify_admin,
+    registration_open,
+)
 
 
 class ChangeEmailSerializer(serializers.Serializer):
@@ -22,6 +25,14 @@ class CustomUserViewSet(UserViewSet):
 
     The account stays inactive until an administrator activates it.
     """
+
+    def create(self, request, *args, **kwargs):
+        if not registration_open():
+            return Response(
+                {"detail": "Registrations are not open yet."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        return super().create(request, *args, **kwargs)
 
     @action(["post"], detail=False)
     def activation(self, request, *args, **kwargs):

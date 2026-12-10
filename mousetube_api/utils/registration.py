@@ -10,6 +10,14 @@ from django.urls import reverse
 logger = logging.getLogger(__name__)
 
 
+def registration_open():
+    """False when no e-mail can be sent (no EMAIL_HOST, so they are only printed in the logs):
+    the confirmation link would never reach its owner. Development reads it in the logs."""
+    return settings.DEBUG or not settings.EMAIL_BACKEND.endswith(
+        ".console.EmailBackend"
+    )
+
+
 def confirm_email_and_notify_admin(user):
     """The user proved they own the address: record it and ask an admin to review.
 
