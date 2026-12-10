@@ -15,6 +15,10 @@ from django.core.cache import cache
 
 OLS = "https://www.ebi.ac.uk/ols4/api"
 ROR = "https://api.ror.org/v2/organizations"
+MOUSEMINE = "https://www.mousemine.org/mousemine/service"  # the strains of MGI
+MGI_STRAIN = "https://www.informatics.jax.org/strain/"
+# MGI records of an unknown or mixed origin, which are not strains
+MGI_NOT_STRAINS = ("involves:", "either:", "not specified", "not applicable")
 TIMEOUT = 5  # seconds, to check a term when something is saved
 # The search while typing waits longer: the OLS often answers in 5 to 25 seconds (and in less than
 # one when it is well), and a search that fails is worse than one that is slow.
@@ -27,9 +31,11 @@ FIELDS = {
     # mouse and rat strains: the Experimental Factor Ontology, and the Rat Strain Ontology
     "strain": {
         "source": "ols",
-        "ontologies": ["efo", "rs"],
+        "ontologies": ["efo", "rs", "mgi"],  # mgi: asked to MouseMine, not to the OLS
         "suggest": ["efo"],  # what is searched when no vocabulary is asked for
-        "name": "Experimental Factor Ontology (EFO) or Rat Strain Ontology (RS)",
+        "name": "Experimental Factor Ontology (EFO), Rat Strain Ontology (RS) or MGI",
+        # EFO holds far more than strains: only what it files under Mus or Rattus is one
+        "within": {"efo": ("NCBITaxon:10088", "NCBITaxon:10114")},
     },
     "sex": {"source": "ols", "ontologies": ["pato"], "name": "PATO"},
     "age": {
@@ -133,6 +139,10 @@ def _get(url, _timeout=0, **params):
     return data
 
 
+def _obo_iri(curie):
+    return f"http://purl.obolibrary.org/obo/{curie.replace(':', '_')}"
+
+
 def _ror_label(item):
     names = item.get("names") or []
     for kind in ("ror_display", "label"):
@@ -176,6 +186,12 @@ def search(field, text, rows=10, ontology=None):
     )
     # the service does not find "C57BL/6J" but finds "C57BL6J": ask both ways
     questions = [text] + ([text.replace("/", "")] if "/" in text else [])
+    within = spec.get("within", {}).get(",".join(chosen))
+    narrowed = (
+        {"allChildrenOf": ",".join(_obo_iri(curie) for curie in within)}
+        if within
+        else {}
+    )
     docs = []
     for question in questions:
         data = _get(
@@ -186,6 +202,7 @@ def search(field, text, rows=10, ontology=None):
             type="class",
             rows=rows,
             fieldList="iri,label,obo_id,ontology_name",
+            **narrowed,
         )
         docs += (data.get("response") or {}).get("docs") or []
     # an ontology also lists the terms it imports from others (BTO, NCBITaxon...): only its own
@@ -207,6 +224,65 @@ def search(field, text, rows=10, ontology=None):
         and doc.get("label")
         and doc["obo_id"].split(":")[0].lower() in own
     ][:rows]
+
+
+def mouse_strains(text, rows=8):
+    """Mouse strains of MGI that match `text`, as `search` gives its terms.
+
+    EFO only holds the common ones; MouseMine knows the others. It is an addition to EFO: when
+    it does not answer, there is just nothing more to offer.
+    """
+    text = (text or "").strip()
+    if len(text) < 2:
+        return []
+    try:
+        data = _get(
+            f"{MOUSEMINE}/search",
+            q=text,
+            facet_Category="Strain",
+            format="json",
+            size=rows,
+        )
+    except OntologyError:
+        return []
+    found = []
+    for hit in data.get("results") or []:
+        fields = hit.get("fields") or {}
+        curie, name = fields.get("primaryIdentifier") or "", fields.get("name") or ""
+        if (
+            curie.startswith("MGI:")
+            and name
+            and not name.lower().startswith(MGI_NOT_STRAINS)
+        ):
+            found.append(
+                {
+                    "curie": curie,
+                    "label": name,
+                    "ontology": "mgi",
+                    "iri": MGI_STRAIN + curie,
+                    "detail": "",
+                }
+            )
+    return found
+
+
+def _mgi_strain(local):
+    """The strain MGI:<local>, checked at MouseMine."""
+    curie = f"MGI:{local}"  # `local` holds no character that means something in XML
+    query = (
+        '<query model="genomic" view="Strain.primaryIdentifier Strain.name">'
+        f'<constraint path="Strain.primaryIdentifier" op="=" value="{curie}"/></query>'
+    )
+    data = _get(f"{MOUSEMINE}/query/results", query=query, format="json")
+    rows = data.get("results") or []
+    if not rows:
+        raise OntologyError(f"'{curie}' is not a strain of MGI.")
+    return {
+        "curie": curie,
+        "label": rows[0][1],
+        "ontology": "mgi",
+        "iri": MGI_STRAIN + curie,
+    }
 
 
 def lookup(field, curie):
@@ -233,6 +309,8 @@ def lookup(field, curie):
             "ontology": "ror",
             "iri": data["id"],
         }
+    if prefix == "mgi":
+        return _mgi_strain(local)
     data = _get(
         f"{OLS}/ontologies/{prefix}/terms",
         obo_id=f"{PREFIXES.get(prefix, prefix)}:{local}",
@@ -242,6 +320,16 @@ def lookup(field, curie):
     if not terms:
         raise OntologyError(f"'{curie}' is not a current term of {spec['name']}.")
     term = terms[0]
+    within = spec.get("within", {}).get(prefix)
+    if within:
+        # the OLS wants the IRI of a term encoded twice in a path
+        path = quote(quote(term["iri"], safe=""), safe="")
+        data = _get(
+            f"{OLS}/ontologies/{prefix}/terms/{path}/hierarchicalAncestors", size=200
+        )
+        above = (data.get("_embedded") or {}).get("terms") or []
+        if not {t.get("obo_id") for t in above} & set(within):
+            raise OntologyError(f"'{curie}' ({term['label']}) is not a strain.")
     return {
         "curie": term["obo_id"],
         "label": term["label"],
@@ -283,7 +371,7 @@ def known_term(curie, label):
         defaults={
             "label": label,
             "ontology": curie.split(":")[0].lower(),
-            "iri": f"http://purl.obolibrary.org/obo/{curie.replace(':', '_')}",
+            "iri": _obo_iri(curie),
         },
     )
     return term
