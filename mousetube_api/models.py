@@ -645,7 +645,8 @@ class Protocol(models.Model):
         on_delete=models.SET_NULL,
     )
 
-    def save(self, *args, **kwargs):
+    def code_name(self):
+        """The name of a protocol says its 8 fields: two protocols alike have the same one."""
         SEX_MAP = {"male(s)": "M", "female(s)": "F", "male(s) & female(s)": "M+F"}
         AGE_MAP = {"pup": "P", "juvenile": "J", "adult": "A", "unspecified": "U"}
         HOUSING_MAP = {"grouped": "G", "isolated": "I", "grouped & isolated": "G+I"}
@@ -669,11 +670,14 @@ class Protocol(models.Model):
             "both": "B",
         }
         # "unspecified" (a valid choice) has no entry in the maps: code "U", not a KeyError
-        self.name = (
+        return (
             f"{self.context_number_of_animals}{SEX_MAP.get(self.animals_sex, 'U')}{AGE_MAP[self.animals_age]}{HOUSING_MAP.get(self.animals_housing, 'U')}_"
             f"{DURATION_MAP.get(self.context_duration, 'U')}_"
             f"{CAGE_MAP.get(self.context_cage, 'U')}{BEDDING_MAP.get(self.context_bedding, 'U')}{LIGHT_MAP.get(self.context_light_cycle, 'U')}"
         )
+
+    def save(self, *args, **kwargs):
+        self.name = self.code_name()
         self.status = "validated"
         super().save(*args, **kwargs)
 
