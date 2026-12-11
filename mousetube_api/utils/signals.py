@@ -1,6 +1,9 @@
-"""Rows that follow others: the profile of a new account, the first version of a software."""
+"""Rows that follow others: the profile of a new account, the first version of a software.
+Also the audit trail of the sign-ins that go through Django (the admin) and of every wrong password
+(the website's login included); the other sign-ins are logged where they are made."""
 
 from django.contrib.auth import get_user_model
+from django.contrib.auth.signals import user_logged_in, user_login_failed
 from django.core.exceptions import ObjectDoesNotExist
 from django.db.models.signals import post_delete, post_save, pre_save
 from django.dispatch import receiver
@@ -12,9 +15,26 @@ from mousetube_api.models import (
     UserProfile,
     UsvDetection,
 )
+from mousetube_api.utils.audit import audit
 from mousetube_api.utils.sessions import revoke_sessions
 
 User = get_user_model()
+
+
+@receiver(user_logged_in)
+def audit_login(sender, request, user, **kwargs):
+    audit("login", request, user)
+
+
+@receiver(user_login_failed)
+def audit_login_failed(sender, credentials, request=None, **kwargs):
+    # the password is already removed from `credentials` by Django
+    audit(
+        "login_failed",
+        request,
+        username=credentials.get(User.USERNAME_FIELD, ""),
+        reason="bad_credentials",
+    )
 
 
 @receiver(post_save, sender=get_user_model())

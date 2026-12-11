@@ -43,6 +43,7 @@ from .models import (
     UserProfile,
 )
 from .utils import two_factor
+from .utils.audit import audit
 from .utils.moderation import (
     approve_entries,
     approve_sessions,
@@ -483,6 +484,12 @@ class TwoFactorAdminAuthenticationForm(AdminAuthenticationForm):
                     "Set up the two-factor authentication first: sign in on the website."
                 )
             if not two_factor.verify(user, cleaned.get("otp")):
+                audit(
+                    "login_failed",
+                    self.request,
+                    username=user.get_username(),
+                    reason="bad_code",
+                )
                 raise forms.ValidationError(
                     "Wrong code, or too many tries: wait a while."
                 )

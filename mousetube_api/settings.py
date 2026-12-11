@@ -480,6 +480,14 @@ LOGGING = {
             "filename": os.path.join(BASE_DIR, "logs", "dead_links_error.log"),
             "formatter": "verbose",
         },
+        # sign-ins and writes of files (utils/audit.py); WatchedFileHandler: a log rotation by
+        # the system (logrotate) is followed, the file is opened again
+        "audit_file": {
+            "level": "INFO",
+            "class": "logging.handlers.WatchedFileHandler",
+            "filename": os.path.join(BASE_DIR, "logs", "audit.log"),
+            "formatter": "verbose",
+        },
         "console": {
             "level": "INFO",
             "class": "logging.StreamHandler",
@@ -487,6 +495,11 @@ LOGGING = {
         },
     },
     "loggers": {
+        "audit": {
+            "handlers": ["audit_file", "console"],
+            "level": "INFO",
+            "propagate": False,
+        },
         "check_dead_links": {
             "handlers": ["dead_links_info_file", "dead_links_error_file"],
             "level": "INFO",
