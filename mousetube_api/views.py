@@ -74,6 +74,7 @@ from mousetube_api.tasks import (
     publish_session_deposition,
 )
 from mousetube_api.utils import link_check, ontologies, usv
+from mousetube_api.utils.audit import audit
 from mousetube_api.utils.dataset_metadata import (
     build_dataset_metadata,
     visible_sessions,
@@ -1340,6 +1341,16 @@ def file_usv_detections(request, file_id):
         detection.original.save(
             f"{ntpath.splitext(file.name)[0]}_{tool}{extension}", ContentFile(data)
         )
+    audit(
+        "usv_result_upload",
+        request,
+        request.user,
+        file_id=file.id,
+        tool=tool,
+        name=upload.name,
+        size=len(data),
+        kept=deposit,
+    )
     return Response(UsvDetectionSerializer(detection).data, status=201)
 
 
@@ -1677,6 +1688,7 @@ class FileAPIView(GenericAPIView):
             )
 
         file = serializer.save(created_by=request.user)
+        audit("file_create", request, request.user, file_id=file.id, name=file.name)
 
         if not file.repository:
             # Zenodo is the default repository; any repository is better than none
@@ -1827,6 +1839,14 @@ class FileUploadAsyncView(APIView):
                 status=status.HTTP_507_INSUFFICIENT_STORAGE,
             )
 
+        audit(
+            "file_upload",
+            request,
+            request.user,
+            name=uploaded_file.name,
+            size=uploaded_file.size,
+            stored=safe_name,
+        )
         return Response({"temp_path": f"/media/temp/{safe_name}"})
 
 
@@ -2104,6 +2124,7 @@ class FileDetailAPIView(GenericAPIView):
                 {"detail": "Only the creator of a file can delete it."},
                 status=status.HTTP_403_FORBIDDEN,
             )
+        audit("file_delete", request, request.user, file_id=file.id, name=file.name)
         session = file.recording_session
         if (
             file.doi

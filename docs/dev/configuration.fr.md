@@ -36,3 +36,25 @@ Copiez l'exemple et remplissez-le (`cp .env.example .env`) : voir aussi le [READ
 ## Variables propres à Docker
 
 `RESET_DB=true` recrée la base. Il est refusé sauf si `DEBUG=true` (un `DEBUG` non défini compte comme faux). Les migrations sont versionnées (`mousetube_api/migrations/`) et appliquées au démarrage du conteneur (`migrate`) ; les conversions de lignes existantes qu'un changement de structure demande sont faites par `python manage.py normalize_data`, que le conteneur lance après `migrate` (sans risque à relancer).
+
+## Journal d'audit
+
+Les connexions et les écritures de fichiers sont journalisées, une ligne par événement, dans `logs/audit.log` (le dossier `logs/` du projet, à côté du code, donc sur l'hôte avec le volume Docker habituel) et sur la console des conteneurs (`docker compose logs web celery`). Le fichier est rouvert après une rotation : `logrotate` peut s'en charger, l'application ne le fait pas. Conservez-le aussi longtemps que votre politique de sécurité le demande.
+
+```text
+[2026-12-11 18:27:43,885] INFO audit event="login_failed" ip="203.0.113.7" path="/auth/jwt/create/" username="alice" reason="bad_credentials"
+[2026-12-11 18:27:44,102] INFO audit event="login" ip="203.0.113.7" path="/auth/jwt/create/" user="alice" user_id=12
+[2026-12-11 18:30:02,411] INFO audit event="file_upload" ip="203.0.113.7" path="/api/file/upload_async/" user="alice" user_id=12 name="a.wav" size=1048576 stored="3f2c…_a.wav"
+```
+
+| `event` | Quand |
+|---|---|
+| `login` | Une connexion : mot de passe (et code), ORCID, ou l'admin Django. |
+| `login_failed` | Un mauvais mot de passe (`reason="bad_credentials"`) ou un mauvais code de l'application d'authentification (`bad_code`). Le mot de passe n'est jamais écrit. |
+| `file_upload` | Un fichier reçu par le serveur (`/media/temp`). |
+| `file_create` | Un fichier rattaché à une session d'enregistrement. |
+| `file_delete` | Une demande de suppression de fichier. |
+| `usv_result_upload` | Un tableau de détections USV envoyé pour un fichier. |
+| `news_image` | L'image d'une news posée ou retirée. |
+
+`ip` est l'adresse du client telle que la limite de connexion la lit : elle n'est juste que si `DRF_NUM_PROXIES` l'est. Les valeurs sont entre guillemets JSON : un nom de fichier ne peut pas ajouter une ligne. Les modifications faites dans l'admin Django sont déjà dans son propre historique (`LogEntry`) ; le renouvellement d'un jeton (`/auth/jwt/refresh/`) et le nettoyage des vieux fichiers temporaires ne sont pas journalisés.
