@@ -28,6 +28,10 @@ and an access token that now lasts one hour and is renewed by the new frontend).
     [link check](link-check.md): preview, then `--apply`, then `check_dead_links`. Restart the web container (the API
     does not reload its code).
 
+11. `docker-compose.prod.yml` serves http only, on port 80 (`HTTP_PORT` in `.env` to use another one, e.g. to try
+    this version next to the one in place). The TLS and the certificate belong to the proxy in front of the machine,
+    which must send `X-Forwarded-Proto: https`.
+
 ## Pre-production: a local HAProxy in front of nginx
 
 `docker-compose.preprod.ifb.yml` starts a `haproxy` container in front of nginx, so that the pre-production has

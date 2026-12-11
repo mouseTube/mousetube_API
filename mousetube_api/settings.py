@@ -409,6 +409,10 @@ CELERY_IMPORTS = ["mousetube_api.tasks"]
 CELERY_RESULT_BACKEND = "django-db"
 # one task at a time per slot: with acks_late a prefetched task would wait unacknowledged
 CELERY_WORKER_PREFETCH_MULTIPLIER = 1
+# Redis gives an unacknowledged task to another worker after 1 h by default: sending a large file
+# to the repository can take longer, and it would be sent twice. A task whose worker was killed
+# outright is only taken up again after this delay.
+CELERY_BROKER_TRANSPORT_OPTIONS = {"visibility_timeout": 6 * 3600}
 
 # Shared cache (throttling, daily-export flag): the default per-process LocMemCache
 # would give every gunicorn worker its own counters.
@@ -428,6 +432,10 @@ ZENODO_TOKEN = env("ZENODO_TOKEN", default="")
 # Files are streamed to the repository, so this only has to fit the disk and the repository
 # (Zenodo accepts 50 GB per record).
 MAX_UPLOAD_SIZE = env.int("MAX_UPLOAD_SIZE", default=5 * 1024**3)
+# Django writes an upload here, on the disk of media/temp: it is then moved, not copied. (/tmp is
+# in the container, on the disk of Docker.)
+FILE_UPLOAD_TEMP_DIR = os.path.join(MEDIA_ROOT, "temp")
+os.makedirs(FILE_UPLOAD_TEMP_DIR, exist_ok=True)
 # Free disk space that an upload must always leave (bytes): the limit of an upload is the lower of
 # MAX_UPLOAD_SIZE and what the disk can hold right now minus this reserve.
 UPLOAD_FREE_SPACE_RESERVE = env.int("UPLOAD_FREE_SPACE_RESERVE", default=1024**3)

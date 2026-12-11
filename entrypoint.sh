@@ -117,7 +117,7 @@ python3 manage.py collectstatic --noinput
 # ✅ Starting the server
 if [ "$(echo "$DEBUG" | tr '[:upper:]' '[:lower:]')" = "false" ]; then
     echo "🚀 Starting Gunicorn server..."
-    exec gunicorn mousetube_api.asgi:application --bind 0.0.0.0:8000 --timeout 420 -k uvicorn.workers.UvicornWorker
+    exec gunicorn mousetube_api.wsgi:application --bind 0.0.0.0:8000 --timeout 420 -k gthread --workers 2 --threads 16 --limit-request-line 8190
 else
     echo "⚙️ Starting development server..."
     exec python3 manage.py runserver 0.0.0.0:8000

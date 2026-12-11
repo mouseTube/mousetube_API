@@ -34,6 +34,10 @@ statuts, et un jeton d'accès qui dure maintenant une heure et est renouvelé pa
     `python manage.py fix_zenodo_archive_links`, voir la [vérification des liens](link-check.md) : aperçu, puis
     `--apply`, puis `check_dead_links`. Redémarrez le conteneur web (l'API ne recharge pas son code).
 
+11. `docker-compose.prod.yml` ne sert que du http, sur le port 80 (`HTTP_PORT` dans `.env` pour en prendre un autre,
+    par exemple pour essayer cette version à côté de celle en place). Le TLS et le certificat relèvent du proxy placé
+    devant la machine, qui doit envoyer `X-Forwarded-Proto: https`.
+
 ## Préproduction : un HAProxy local devant nginx
 
 `docker-compose.preprod.ifb.yml` lance un conteneur `haproxy` devant nginx, pour que la préproduction ait la même

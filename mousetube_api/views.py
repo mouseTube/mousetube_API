@@ -7,7 +7,6 @@ PHENOMIN, CNRS UMR7104, INSERM U964, Université de Strasbourg
 Code under GPL v3.0 licence
 """
 
-import asyncio
 import hashlib
 import json
 import ntpath
@@ -25,6 +24,7 @@ from django.contrib.contenttypes.models import ContentType
 from django.core import signing
 from django.core.cache import cache
 from django.core.files.base import ContentFile
+from django.core.files.move import file_move_safe
 from django.db.models import (
     BooleanField,
     Case,
@@ -1813,8 +1813,13 @@ class FileUploadAsyncView(APIView):
         safe_name = f"{uuid.uuid4().hex}_{get_valid_filename(uploaded_file.name)}"
         temp_path = os.path.join(temp_dir, safe_name)
         try:
-            with open(temp_path, "wb+") as dest:
-                dest.writelines(uploaded_file.chunks())
+            if hasattr(uploaded_file, "temporary_file_path"):
+                # Django wrote it on this disk already (FILE_UPLOAD_TEMP_DIR)
+                file_move_safe(uploaded_file.temporary_file_path(), temp_path)
+            else:  # a small file, still in memory
+                with open(temp_path, "wb") as dest:
+                    dest.writelines(uploaded_file.chunks())
+            os.chmod(temp_path, 0o644)  # a temporary file of Django is private
         except OSError:
             remove_temp(temp_path)  # no half-written file left behind (disk full...)
             return Response(
@@ -2283,29 +2288,9 @@ def _take_dataset_zip_place(user):
     return None, "The server is busy with other downloads, try again in a few minutes."
 
 
-async def _stream(chunks, give_back):
-    """The chunks of the zip for the response. The zip is made in a thread (the files come from
-    Zenodo, one request after the other); whatever ends the download, the place is given back."""
-    iterator, end = iter(chunks), object()
-    try:
-        while True:
-            chunk = await asyncio.to_thread(next, iterator, end)
-            if chunk is end:
-                break
-            if chunk:
-                yield chunk
-    finally:
-        give_back()
-        try:
-            getattr(iterator, "close", lambda: None)()
-        except ValueError:  # a chunk is still being read in its thread: it ends with it
-            pass
-
-
-def _sync_stream(chunks, give_back):
-    """The same for a server that is not asynchronous (the development server, which would build the
-    whole zip in memory from an asynchronous stream): the chunks as they come, the place given back
-    when it ends or the visitor leaves."""
+def _stream(chunks, give_back):
+    """The chunks of the zip as they come; the place is given back when it ends or the visitor
+    leaves."""
     try:
         yield from chunks
     finally:
@@ -2434,11 +2419,9 @@ class _SignedZipView(APIView):
                 headers={"Retry-After": "120"},
             )
         chunks = iter_zip(entries, settings.DATASET_ZIP_MAX_BYTES)
-        # a request of an asynchronous server has a scope; the development server does not
-        stream = (_stream if hasattr(request, "scope") else _sync_stream)(
-            chunks, give_back
+        response = _ZipResponse(
+            _stream(chunks, give_back), give_back, content_type="application/zip"
         )
-        response = _ZipResponse(stream, give_back, content_type="application/zip")
         response["Content-Disposition"] = f'attachment; filename="{name}.zip"'
         response["Cache-Control"] = "no-store"
         # nginx would keep the answer in a file on the disk of the server to go faster than the visitor

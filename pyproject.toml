@@ -20,7 +20,6 @@ dependencies = [
     "mysqlclient==2.3.0",
     "django-environ==0.14.0",
     "drf-spectacular==0.30.0",
-    "uvicorn==0.54.0",
     "gunicorn==26.2.0",
     "django-countries==9.1.0",
     "setuptools>=82",
