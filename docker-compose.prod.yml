@@ -79,16 +79,12 @@ services:
     build:
       context: ./nginx
     volumes:
-      - nginx_certs:/etc/letsencrypt
-      - ./nginx/certbot:/var/www/certbot
-      # - ./nginx/ssl/nginx.crt:/etc/letsencrypt/live/${DOMAIN}/fullchain.pem
-      # - ./nginx/ssl/nginx.key:/etc/letsencrypt/live/${DOMAIN}/privkey.pem
       - ./staticfiles:/app/staticfiles
       - ./media:/app/media
       - ./logs/nginx:/var/log/nginx
+    # http only: the TLS is ended by the proxy in front of the machine
     ports:
-      - "80:80"
-      - "443:443"
+      - "${HTTP_PORT:-80}:80"
     depends_on:
       - frontend
       - web
@@ -97,18 +93,6 @@ services:
     restart:
       always
 
-  certbot:
-    image: certbot/certbot
-    volumes:
-      - nginx_certs:/etc/letsencrypt
-      - ./nginx/certbot:/var/www/certbot
-      - ./nginx/conf.d:/etc/nginx/conf.d
-    entrypoint: >
-      sh -c "certbot certonly --webroot -w /var/www/certbot
-      --email admin@${DOMAIN} --agree-tos --no-eff-email
-      -d ${DOMAIN}"
-
 volumes:
   mariadb_data:
   redis_data:
-  nginx_certs:
