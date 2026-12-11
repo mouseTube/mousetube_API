@@ -6,7 +6,6 @@ that nothing is left behind when a download ends (the places are given back, eve
 fails or the visitor leaves), and that the server cannot be made to fetch from another host.
 """
 
-import asyncio
 import io
 import zipfile
 from unittest import mock
@@ -14,7 +13,7 @@ from unittest import mock
 from django.contrib.auth import get_user_model
 from django.core import signing
 from django.core.cache import cache
-from django.test import AsyncRequestFactory, TestCase, override_settings
+from django.test import TestCase, override_settings
 from rest_framework.test import APIClient
 
 from mousetube_api import views
@@ -321,22 +320,6 @@ class DatasetZip(Base):
         self.assertEqual(archive.read("b c/b c_ratrec.csv"), b"DDD")
         self.assertTrue(self.free())
 
-    def test_the_asynchronous_server_streams_the_same_zip(self):
-        """Production runs an asynchronous server: a request that has a scope gets an asynchronous
-        stream, not the one of the other tests."""
-        request = AsyncRequestFactory().get(self.url(), {"token": self.token()})
-        response = views.DatasetDownloadView.as_view()(request, pk=self.dataset.pk)
-        self.assertEqual(response.status_code, 200)
-        self.assertTrue(response.is_async)
-
-        async def read():
-            return b"".join([chunk async for chunk in response.streaming_content])
-
-        archive = zipfile.ZipFile(io.BytesIO(asyncio.run(read())))
-        self.assertEqual(archive.testzip(), None)
-        self.assertEqual(archive.read("a/a.wav"), b"AAAAAAAA")
-        self.assertTrue(self.free())
-
     def ask(self, scope=None, user=None):
         self.client.force_authenticate(user or self.owner)
         data = {"scope": scope} if scope else {}
@@ -539,30 +522,17 @@ class Places(Base):
         self.assertFalse(cache.get(f"dataset-zip:user:{self.owner.pk}"))
         self.assertFalse(cache.get("dataset-zip:slot:0"))
 
-    def test_the_synchronous_stream_gives_the_place_back_when_the_visitor_leaves(self):
-        given = []
-        stream = views._sync_stream(iter([b"a", b"b", b"c"]), lambda: given.append(1))
-        next(stream)
-        stream.close()  # the server closes the iterator when the visitor leaves
-        self.assertEqual(given, [1])
-
 
 class Stream(TestCase):
     """The place is given back whatever ends the download, the visitor leaving included."""
 
     def run_stream(self, chunks, stop_after=None):
         given = []
-
-        async def go():
-            stream = views._stream(iter(chunks), lambda: given.append(1))
-            seen = 0
-            async for _ in stream:
-                seen += 1
-                if stop_after and seen >= stop_after:
-                    break
-            await stream.aclose()
-
-        asyncio.run(go())
+        stream = views._stream(iter(chunks), lambda: given.append(1))
+        for seen, _ in enumerate(stream, 1):
+            if seen == stop_after:
+                break
+        stream.close()  # the server closes the iterator when the visitor leaves
         return given
 
     def test_given_back_at_the_end(self):
@@ -577,13 +547,8 @@ class Stream(TestCase):
             raise RuntimeError("boom")
 
         given = []
-
-        async def go():
-            async for _ in views._stream(broken(), lambda: given.append(1)):
-                pass
-
         with self.assertRaises(RuntimeError):
-            asyncio.run(go())
+            list(views._stream(broken(), lambda: given.append(1)))
         self.assertEqual(given, [1])
 
 

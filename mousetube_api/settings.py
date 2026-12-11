@@ -432,6 +432,10 @@ ZENODO_TOKEN = env("ZENODO_TOKEN", default="")
 # Files are streamed to the repository, so this only has to fit the disk and the repository
 # (Zenodo accepts 50 GB per record).
 MAX_UPLOAD_SIZE = env.int("MAX_UPLOAD_SIZE", default=5 * 1024**3)
+# Django writes an upload here, on the disk of media/temp: it is then moved, not copied. (/tmp is
+# in the container, on the disk of Docker.)
+FILE_UPLOAD_TEMP_DIR = os.path.join(MEDIA_ROOT, "temp")
+os.makedirs(FILE_UPLOAD_TEMP_DIR, exist_ok=True)
 # Free disk space that an upload must always leave (bytes): the limit of an upload is the lower of
 # MAX_UPLOAD_SIZE and what the disk can hold right now minus this reserve.
 UPLOAD_FREE_SPACE_RESERVE = env.int("UPLOAD_FREE_SPACE_RESERVE", default=1024**3)

@@ -2662,22 +2662,47 @@ class UploadCleanupTests(FreshCache, TestCase):
 
         usage = namedtuple("usage", "total used free")
         gib = 1024**3
-        # media and the scratch directory share a disk: an upload exists twice for a moment
         with (
             override_settings(MAX_UPLOAD_SIZE=50 * gib, UPLOAD_FREE_SPACE_RESERVE=gib),
             mock.patch("shutil.disk_usage", return_value=usage(0, 0, 11 * gib)),
-            mock.patch(
-                "mousetube_api.utils.file_handler._same_disk", return_value=True
-            ),
         ):
-            self.assertEqual(upload_room(), 5 * gib)  # (11 - 1) / 2
-            self.assertEqual(upload_room(in_flight=2 * gib), 3 * gib)
-            self.assertEqual(upload_room(in_flight=9 * gib), 0)
+            self.assertEqual(upload_room(), 10 * gib)  # written once: 11 - 1
+            self.assertEqual(upload_room(in_flight=2 * gib), 8 * gib)
+            self.assertEqual(upload_room(in_flight=12 * gib), 0)
         with (
             override_settings(MAX_UPLOAD_SIZE=4 * gib, UPLOAD_FREE_SPACE_RESERVE=gib),
             mock.patch("shutil.disk_usage", return_value=usage(0, 0, 100 * gib)),
         ):
             self.assertEqual(upload_room(), 4 * gib)  # the ceiling still applies
+
+    def test_a_large_upload_is_moved_into_place_not_copied(self):
+        import os
+        from unittest import mock
+
+        from django.conf import settings
+        from django.core.files.move import file_move_safe
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        # 0: even a small file goes through Django's temporary file, as a large one does
+        with (
+            override_settings(FILE_UPLOAD_MAX_MEMORY_SIZE=0),
+            mock.patch(
+                "mousetube_api.views.file_move_safe", wraps=file_move_safe
+            ) as move,
+        ):
+            response = self.client.post(
+                "/api/file/upload_async/",
+                {"file": SimpleUploadedFile("a.wav", b"RIFFdata")},
+                format="multipart",
+            )
+        self.assertEqual(response.status_code, 200)
+        move.assert_called_once()
+        self.assertFalse(os.path.exists(move.call_args.args[0]))
+        name = response.json()["temp_path"].removeprefix("/media/")
+        path = os.path.join(settings.MEDIA_ROOT, name)
+        with open(path, "rb") as stored:
+            self.assertEqual(stored.read(), b"RIFFdata")
+        self.assertEqual(os.stat(path).st_mode & 0o777, 0o644)
 
     def test_a_file_the_disk_cannot_hold_is_refused_before_the_body_is_read(self):
         from unittest import mock
