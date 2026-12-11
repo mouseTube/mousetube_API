@@ -409,6 +409,10 @@ CELERY_IMPORTS = ["mousetube_api.tasks"]
 CELERY_RESULT_BACKEND = "django-db"
 # one task at a time per slot: with acks_late a prefetched task would wait unacknowledged
 CELERY_WORKER_PREFETCH_MULTIPLIER = 1
+# Redis gives an unacknowledged task to another worker after 1 h by default: sending a large file
+# to the repository can take longer, and it would be sent twice. A task whose worker was killed
+# outright is only taken up again after this delay.
+CELERY_BROKER_TRANSPORT_OPTIONS = {"visibility_timeout": 6 * 3600}
 
 # Shared cache (throttling, daily-export flag): the default per-process LocMemCache
 # would give every gunicorn worker its own counters.
