@@ -3,7 +3,11 @@ Also the audit trail of the sign-ins that go through Django (the admin) and of e
 (the website's login included); the other sign-ins are logged where they are made."""
 
 from django.contrib.auth import get_user_model
-from django.contrib.auth.signals import user_logged_in, user_login_failed
+from django.contrib.auth.signals import (
+    user_logged_in,
+    user_logged_out,
+    user_login_failed,
+)
 from django.core.exceptions import ObjectDoesNotExist
 from django.db.models.signals import post_delete, post_save, pre_save
 from django.dispatch import receiver
@@ -24,6 +28,13 @@ User = get_user_model()
 @receiver(user_logged_in)
 def audit_login(sender, request, user, **kwargs):
     audit("login", request, user)
+
+
+@receiver(user_logged_out)
+def audit_logout(sender, request, user, **kwargs):
+    audit(
+        "logout", request, user
+    )  # the Django admin: the website's tokens are only dropped
 
 
 @receiver(user_login_failed)

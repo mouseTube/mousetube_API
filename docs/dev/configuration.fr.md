@@ -56,5 +56,8 @@ Les connexions et les écritures de fichiers sont journalisées, une ligne par �
 | `file_delete` | Une demande de suppression de fichier. |
 | `usv_result_upload` | Un tableau de détections USV envoyé pour un fichier. |
 | `news_image` | L'image d'une news posée ou retirée. |
+| `logout`, `logout_all` | Une déconnexion de l'admin Django ; « se déconnecter partout » du site (une déconnexion simple du site efface seulement les jetons dans le navigateur, le serveur n'est pas appelé). |
+| `admin_edit` | Ce qu'un administrateur ajoute, modifie ou supprime dans l'admin Django : modèle, objet et message de modification (`action` vaut `add`, `change` ou `delete`). |
+| `account_activated`, `account_rejected`, `two_factor_reset` | Les décisions sur les comptes, dans l'admin et dans la page de relecture (`target` est le compte). |
 
-`ip` est l'adresse du client telle que la limite de connexion la lit : elle n'est juste que si `DRF_NUM_PROXIES` l'est. Les valeurs sont entre guillemets JSON : un nom de fichier ne peut pas ajouter une ligne. Les modifications faites dans l'admin Django sont déjà dans son propre historique (`LogEntry`) ; le renouvellement d'un jeton (`/auth/jwt/refresh/`) et le nettoyage des vieux fichiers temporaires ne sont pas journalisés.
+`ip` est l'adresse du client telle que la limite de connexion la lit : elle n'est juste que si `DRF_NUM_PROXIES` l'est. Les valeurs sont entre guillemets JSON : un nom de fichier ne peut pas ajouter une ligne. Le renouvellement d'un jeton (`/auth/jwt/refresh/`) et le nettoyage des vieux fichiers temporaires ne sont pas journalisés. Les décisions sur les enregistrements, protocoles et autres entrées de la page de relecture ne le sont pas non plus (seules celles sur les comptes le sont).

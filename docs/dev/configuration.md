@@ -56,5 +56,8 @@ The sign-ins and the files written are logged, one line per event, in `logs/audi
 | `file_delete` | A request to delete a file. |
 | `usv_result_upload` | A table of USV detections sent for a file. |
 | `news_image` | The image of a news set or removed. |
+| `logout`, `logout_all` | A sign-out of the Django admin; "sign out everywhere" of the website (a plain sign-out of the website only drops the tokens in the browser, the server is not called). |
+| `admin_edit` | What an administrator adds, changes or deletes in the Django admin: model, object, and the change message (`action` is `add`, `change` or `delete`). |
+| `account_activated`, `account_rejected`, `two_factor_reset` | The decisions on accounts, in the admin and in the review page (`target` is the account). |
 
-`ip` is the address of the client as the login limit reads it: it is right only if `DRF_NUM_PROXIES` is. The values are JSON-quoted, so a file name cannot add a line. The edits made in the Django admin are already in its own history (`LogEntry`); the renewal of a token (`/auth/jwt/refresh/`) and the cleaning of the old temporary files are not logged.
+`ip` is the address of the client as the login limit reads it: it is right only if `DRF_NUM_PROXIES` is. The values are JSON-quoted, so a file name cannot add a line. The renewal of a token (`/auth/jwt/refresh/`) and the cleaning of the old temporary files are not logged. The decisions on recordings, protocols and other entries in the review page are not logged either (only the account decisions are).

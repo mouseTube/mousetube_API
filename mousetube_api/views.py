@@ -2494,6 +2494,7 @@ class LogoutEverywhereView(APIView):
     @extend_schema(exclude=True)
     def post(self, request):
         revoke_sessions(request.user)
+        audit("logout_all", request, request.user)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 

@@ -3,9 +3,11 @@
 import shutil
 import tempfile
 
+from allauth.account.models import EmailAddress
+from django.contrib import admin
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase, override_settings
+from django.test import RequestFactory, TestCase, override_settings
 from rest_framework.test import APIClient
 
 from mousetube_api.tests.test_security import LOCMEM, FreshCache
@@ -58,3 +60,52 @@ class AuditTests(FreshCache, TestCase):
         self.assertIn('user="alice"', line)
         self.assertIn("size=8", line)
         self.assertIn(r'name="a\" event=\"login\" user=\"admin.csv"', line)
+
+    def test_logging_out_everywhere_is_logged(self):
+        self.client.force_authenticate(self.user)
+        with self.assertLogs("audit", "INFO") as logs:
+            self.client.post("/auth/logout_all/")
+        (line,) = logs.output
+        self.assertIn('event="logout_all"', line)
+        self.assertIn('user="alice"', line)
+
+    def test_what_an_administrator_changes_and_deletes_in_the_admin_is_logged(self):
+        boss = get_user_model().objects.create_superuser("boss", "b@igbmc.fr", "pw")
+        target = get_user_model().objects.create_user("bob", "bob@igbmc.fr", "pw")
+        request = RequestFactory().post("/admin/auth/user/", REMOTE_ADDR="203.0.113.9")
+        request.user = boss
+        modeladmin = admin.site._registry[get_user_model()]
+        with self.assertLogs("audit", "INFO") as logs:
+            modeladmin.log_change(request, target, "Changed the e-mail.")
+            modeladmin.log_deletions(
+                request, get_user_model().objects.filter(pk=target.pk)
+            )
+        change, delete = logs.output
+        for line in (change, delete):
+            self.assertIn('event="admin_edit"', line)
+            self.assertIn('user="boss"', line)
+            self.assertIn('ip="203.0.113.9"', line)
+            self.assertIn('object="bob"', line)
+        self.assertIn('action="change"', change)
+        self.assertIn("Changed the e-mail.", change)
+        self.assertIn('action="delete"', delete)
+
+    def test_the_approval_of_an_account_is_logged_with_who_did_it(self):
+        boss = get_user_model().objects.create_user(
+            "boss", "b@igbmc.fr", "pw", is_staff=True
+        )
+        waiting = get_user_model().objects.create_user(
+            "ada", "ada@igbmc.fr", "pw", is_active=False
+        )
+        EmailAddress.objects.create(user=waiting, email="ada@igbmc.fr", verified=True)
+        self.client.force_authenticate(boss)
+        with self.assertLogs("audit", "INFO") as logs:
+            self.client.post(
+                "/api/review/accounts/decision/",
+                {"action": "validate", "ids": [waiting.pk]},
+                format="json",
+            )
+        (line,) = logs.output
+        self.assertIn('event="account_activated"', line)
+        self.assertIn('user="boss"', line)
+        self.assertIn('target="ada"', line)
