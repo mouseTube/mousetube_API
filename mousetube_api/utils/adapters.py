@@ -15,6 +15,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 
 from mousetube_api.models import UserProfile
 from mousetube_api.utils import two_factor
+from mousetube_api.utils.audit import audit
 from mousetube_api.utils.email_domains import is_personal_email
 from mousetube_api.utils.orcid_proof import make_orcid_proof
 from mousetube_api.utils.registration import email_is_verified
@@ -94,6 +95,7 @@ class MySocialAccountAdapter(DefaultSocialAccountAdapter):
                 raise ImmediateHttpResponse(
                     HttpResponseRedirect(f"{protocol}://{domain}/account/login?{query}")
                 )
+            audit("login", request, user)  # not a Django login: nothing else logs it
             update_last_login(
                 None, user
             )  # the password login does it through the JWT settings

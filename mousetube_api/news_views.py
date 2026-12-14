@@ -14,6 +14,7 @@ from rest_framework.viewsets import ModelViewSet
 
 from mousetube_api.models import News, NewsSettings
 from mousetube_api.serializers import NewsSerializer, NewsSettingsSerializer
+from mousetube_api.utils.audit import audit
 from mousetube_api.utils.news_image import clean_picture
 
 
@@ -92,4 +93,12 @@ class NewsAdminViewSet(ModelViewSet):
         news.save(update_fields=["image"])
         if old:
             news.image.storage.delete(old)  # no orphan on the disk
+        audit(
+            "news_image",
+            request,
+            request.user,
+            news_id=news.pk,
+            action="set" if request.method == "POST" else "remove",
+            stored=news.image.name,
+        )
         return Response(NewsSerializer(news).data)

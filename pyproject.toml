@@ -11,7 +11,7 @@ authors = [
     { name = "Laurent Bouri", email = "laurent.bouri@igbmc.fr" },
 ]
 dependencies = [
-    "Django==5.2.19",
+    "Django==5.2.20",
     "djangorestframework==3.18.3",
     "djangorestframework-simplejwt>=5.5.1,<6",
     "defusedxml>=0.7.1",

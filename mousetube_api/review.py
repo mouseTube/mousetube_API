@@ -24,6 +24,7 @@ from mousetube_api.models import (
     Software,
     Strain,
 )
+from mousetube_api.utils.audit import audit
 from mousetube_api.utils.moderation import (
     WAITING,
     approve_entries,
@@ -257,7 +258,7 @@ class ReviewDecisionView(APIView):
         skipped = []
         warning = ""
         if kind == "accounts":
-            done = self._accounts(ids, action, reason, skipped)
+            done = self._accounts(request, ids, action, reason, skipped)
         elif kind == "sessions":
             objs = RecordingSession.objects.filter(pk__in=ids, status=WAITING)
             if action == "validate":
@@ -286,7 +287,7 @@ class ReviewDecisionView(APIView):
             }
         )
 
-    def _accounts(self, ids, action, reason, skipped):
+    def _accounts(self, request, ids, action, reason, skipped):
         done = 0
         for user in _accounts().filter(pk__in=ids):
             if action == "validate":
@@ -297,6 +298,13 @@ class ReviewDecisionView(APIView):
                     continue
                 user.is_active = True
                 user.save(update_fields=["is_active"])
+                audit(
+                    "account_activated",
+                    request,
+                    request.user,
+                    target=user.username,
+                    target_id=user.pk,
+                )
                 send_account_activated_email(user)
                 done += 1
                 continue
@@ -311,6 +319,13 @@ class ReviewDecisionView(APIView):
                     {"id": user.pk, "reason": "The e-mail could not be sent."}
                 )
                 continue
+            audit(
+                "account_rejected",
+                request,
+                request.user,
+                target=user.username,
+                target_id=user.pk,
+            )
             user.delete()
             done += 1
         return done

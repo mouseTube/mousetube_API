@@ -7,6 +7,8 @@ PHENOMIN, CNRS UMR7104, INSERM U964, Université de Strasbourg
 Code under GPL v3.0 licence
 """
 
+import functools
+
 from allauth.account.models import EmailAddress
 from django import forms
 from django.conf import settings
@@ -43,6 +45,7 @@ from .models import (
     UserProfile,
 )
 from .utils import two_factor
+from .utils.audit import audit
 from .utils.moderation import (
     approve_entries,
     approve_sessions,
@@ -483,6 +486,12 @@ class TwoFactorAdminAuthenticationForm(AdminAuthenticationForm):
                     "Set up the two-factor authentication first: sign in on the website."
                 )
             if not two_factor.verify(user, cleaned.get("otp")):
+                audit(
+                    "login_failed",
+                    self.request,
+                    username=user.get_username(),
+                    reason="bad_code",
+                )
                 raise forms.ValidationError(
                     "Wrong code, or too many tries: wait a while."
                 )
@@ -516,7 +525,13 @@ class UserAccountAdmin(DjangoUserAdmin):
         if not request.user.is_superuser:
             self.message_user(request, "Only a superuser can do this.", messages.ERROR)
             return
+        names = list(
+            TwoFactor.objects.filter(user__in=queryset).values_list(
+                "user__username", flat=True
+            )
+        )
         count, _ = TwoFactor.objects.filter(user__in=queryset).delete()
+        audit("two_factor_reset", request, request.user, targets=",".join(names))
         self.message_user(
             request, f"{count} reset: they set it up again at their next sign-in."
         )
@@ -561,6 +576,13 @@ class UserAccountAdmin(DjangoUserAdmin):
                 continue
             user.is_active = True
             user.save(update_fields=["is_active"])
+            audit(
+                "account_activated",
+                request,
+                request.user,
+                target=user.username,
+                target_id=user.pk,
+            )
             send_account_activated_email(user)
             activated += 1
         self.message_user(request, f"{activated} account(s) activated.")
@@ -600,6 +622,13 @@ class UserAccountAdmin(DjangoUserAdmin):
                     messages.ERROR,
                 )
                 continue
+            audit(
+                "account_rejected",
+                request,
+                request.user,
+                target=user.username,
+                target_id=user.pk,
+            )
             user.delete()
             rejected += 1
         self.message_user(request, f"{rejected} request(s) rejected and deleted.")
@@ -633,3 +662,38 @@ def _index_with_moderation(request, extra_context=None):
 
 admin.site.index = _index_with_moderation
 admin.site.index_template = "admin/moderation_index.html"
+
+
+# ----------------------------
+# Audit trail: what the administrators add, change and delete in this admin (utils/audit.py). The
+# history of the admin is in the database, without the address; this puts it in the audit log.
+# ----------------------------
+def _audited(log, action):
+    @functools.wraps(log)
+    def logged(self, request, target, *args, **kwargs):
+        result = log(self, request, target, *args, **kwargs)
+        message = str(args[0]) if args else ""
+        for obj in target if action == "delete" else [target]:
+            audit(
+                "admin_edit",
+                request,
+                request.user,
+                action=action,
+                model=obj._meta.label,
+                object_id=obj.pk,
+                object=str(obj),
+                changes=message,
+            )
+        return result
+
+    return logged
+
+
+for _method, _action in (
+    ("log_addition", "add"),
+    ("log_change", "change"),
+    ("log_deletions", "delete"),
+):
+    setattr(
+        admin.ModelAdmin, _method, _audited(getattr(admin.ModelAdmin, _method), _action)
+    )

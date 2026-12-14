@@ -1,0 +1,45 @@
+name: 🛡️ OWASP ZAP scan of the API
+
+# The API is scanned on a throwaway stack (database, redis, web), never on a real site.
+# - every pull request and every push on main: passive scan (a few minutes). Main is what the
+#   servers pull, so what they update to has been scanned.
+# - every Monday, and on demand: active scan, which attacks every endpoint (long).
+# The warnings do not fail the run yet: read the report, then choose the threshold.
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 4 * * 1"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "passive (minutes) or active (attacks the endpoints, long)"
+        type: choice
+        options: [passive, active]
+        default: passive
+
+permissions:
+  contents: read
+
+jobs:
+  zap:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: 📥 Checkout repository
+        uses: actions/checkout@v4
+
+      - name: 🛡️ Scan the API
+        env:
+          ZAP_MODE: ${{ (github.event_name == 'schedule' && 'active') || github.event.inputs.mode || 'passive' }}
+        run: bash .github/scripts/zap-scan.sh
+
+      - name: 📎 Keep the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: zap-report
+          path: zap-report/
+          if-no-files-found: ignore

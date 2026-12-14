@@ -25,6 +25,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 
 from mousetube_api.utils import animal_profiles as profile_key
 from mousetube_api.utils import two_factor, usv
+from mousetube_api.utils.audit import audit
 from mousetube_api.utils.dataset_metadata import visible_sessions
 from mousetube_api.utils.email_domains import is_personal_email
 from mousetube_api.utils.moderation import (
@@ -182,6 +183,7 @@ class PendingAwareTokenObtainPairSerializer(TokenObtainPairSerializer):
         data = self._validate_password(attrs)
         if two_factor.required(self.user) or two_factor.is_on(self.user):
             data = self._with_two_factor(data, attrs.get("otp"))
+        audit("login", self.context.get("request"), self.user)
         return data
 
     def _with_two_factor(self, data, code):
@@ -205,6 +207,12 @@ class PendingAwareTokenObtainPairSerializer(TokenObtainPairSerializer):
                 }
             )
         if not two_factor.verify(user, code):
+            audit(
+                "login_failed",
+                self.context.get("request"),
+                username=user.get_username(),
+                reason="bad_code",
+            )
             raise AuthenticationFailed(
                 {"detail": "Wrong code.", "two_factor_required": True}
             )

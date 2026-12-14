@@ -36,3 +36,28 @@ Copy the example and fill it in (`cp .env.example .env`): see also the [README](
 ## Docker-only variables
 
 `RESET_DB=true` recreates the database. It is refused unless `DEBUG=true` (an unset `DEBUG` counts as false). The migrations are versioned (`mousetube_api/migrations/`) and applied when the container starts (`migrate`); the conversions of existing rows that a structure change needs are done by `python manage.py normalize_data`, which the container runs after `migrate` (it is safe to run again).
+
+## Audit log
+
+The sign-ins and the files written are logged, one line per event, in `logs/audit-YYYY-MM.log`, one file per month (the `logs/` folder of the project, next to the code, so on the host with the usual Docker volume) and on the container console (`docker compose logs web celery`). The application removes the files older than 12 months itself (`months` of the `audit_file` handler in `settings.py`, to change if your security policy asks otherwise): there is nothing to set up on the server.
+
+```text
+[2026-12-11 18:27:43,885] INFO audit event="login_failed" ip="203.0.113.7" path="/auth/jwt/create/" username="alice" reason="bad_credentials"
+[2026-12-11 18:27:44,102] INFO audit event="login" ip="203.0.113.7" path="/auth/jwt/create/" user="alice" user_id=12
+[2026-12-11 18:30:02,411] INFO audit event="file_upload" ip="203.0.113.7" path="/api/file/upload_async/" user="alice" user_id=12 name="a.wav" size=1048576 stored="3f2c…_a.wav"
+```
+
+| `event` | When |
+|---|---|
+| `login` | A sign-in: password (and code), ORCID, or the Django admin. |
+| `login_failed` | A wrong password (`reason="bad_credentials"`) or a wrong authenticator code (`bad_code`). The password is never written. |
+| `file_upload` | A file received by the server (`/media/temp`). |
+| `file_create` | A file attached to a recording session. |
+| `file_delete` | A request to delete a file. |
+| `usv_result_upload` | A table of USV detections sent for a file. |
+| `news_image` | The image of a news set or removed. |
+| `logout`, `logout_all` | A sign-out of the Django admin; "sign out everywhere" of the website (a plain sign-out of the website only drops the tokens in the browser, the server is not called). |
+| `admin_edit` | What an administrator adds, changes or deletes in the Django admin: model, object, and the change message (`action` is `add`, `change` or `delete`). |
+| `account_activated`, `account_rejected`, `two_factor_reset` | The decisions on accounts, in the admin and in the review page (`target` is the account). |
+
+`ip` is the address of the client as the login limit reads it: it is right only if `DRF_NUM_PROXIES` is. The values are JSON-quoted, so a file name cannot add a line. The renewal of a token (`/auth/jwt/refresh/`) and the cleaning of the old temporary files are not logged. The decisions on recordings, protocols and other entries in the review page are not logged either (only the account decisions are).
