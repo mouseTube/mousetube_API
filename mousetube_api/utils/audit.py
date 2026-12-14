@@ -1,6 +1,6 @@
 """The audit trail: who signed in (or failed to), and who wrote or removed which file.
 
-One line per event, `event="login" ip="..." user="alice" ...`, in logs/audit.log and on the console.
+One line per event, `event="login" ip="..." user="alice" ...`, in logs/audit-YYYY-MM.log and on the console.
 Every value is JSON-quoted, so a name with a quote or a line break cannot forge a line. Never put a
 password, a code or a token in it."""
 

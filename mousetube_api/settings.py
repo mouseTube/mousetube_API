@@ -480,12 +480,12 @@ LOGGING = {
             "filename": os.path.join(BASE_DIR, "logs", "dead_links_error.log"),
             "formatter": "verbose",
         },
-        # sign-ins and writes of files (utils/audit.py); WatchedFileHandler: a log rotation by
-        # the system (logrotate) is followed, the file is opened again
+        # sign-ins and writes of files (utils/audit.py): logs/audit-YYYY-MM.log, 12 months kept
         "audit_file": {
             "level": "INFO",
-            "class": "logging.handlers.WatchedFileHandler",
-            "filename": os.path.join(BASE_DIR, "logs", "audit.log"),
+            "class": "mousetube_api.utils.log_handlers.MonthlyFileHandler",
+            "directory": os.path.join(BASE_DIR, "logs"),
+            "months": 12,
             "formatter": "verbose",
         },
         "console": {

@@ -39,7 +39,7 @@ Copy the example and fill it in (`cp .env.example .env`): see also the [README](
 
 ## Audit log
 
-The sign-ins and the files written are logged, one line per event, in `logs/audit.log` (the `logs/` folder of the project, next to the code, so on the host with the usual Docker volume) and on the container console (`docker compose logs web celery`). The file is opened again after a rotation, so `logrotate` can handle it: it is not rotated by the application. Keep it as long as your security policy asks.
+The sign-ins and the files written are logged, one line per event, in `logs/audit-YYYY-MM.log`, one file per month (the `logs/` folder of the project, next to the code, so on the host with the usual Docker volume) and on the container console (`docker compose logs web celery`). The application removes the files older than 12 months itself (`months` of the `audit_file` handler in `settings.py`, to change if your security policy asks otherwise): there is nothing to set up on the server.
 
 ```text
 [2026-12-11 18:27:43,885] INFO audit event="login_failed" ip="203.0.113.7" path="/auth/jwt/create/" username="alice" reason="bad_credentials"

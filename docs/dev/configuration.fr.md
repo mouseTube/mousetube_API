@@ -39,7 +39,7 @@ Copiez l'exemple et remplissez-le (`cp .env.example .env`) : voir aussi le [READ
 
 ## Journal d'audit
 
-Les connexions et les écritures de fichiers sont journalisées, une ligne par événement, dans `logs/audit.log` (le dossier `logs/` du projet, à côté du code, donc sur l'hôte avec le volume Docker habituel) et sur la console des conteneurs (`docker compose logs web celery`). Le fichier est rouvert après une rotation : `logrotate` peut s'en charger, l'application ne le fait pas. Conservez-le aussi longtemps que votre politique de sécurité le demande.
+Les connexions et les écritures de fichiers sont journalisées, une ligne par événement, dans `logs/audit-AAAA-MM.log`, un fichier par mois (le dossier `logs/` du projet, à côté du code, donc sur l'hôte avec le volume Docker habituel) et sur la console des conteneurs (`docker compose logs web celery`). L'application supprime elle-même les fichiers de plus de 12 mois (`months` du handler `audit_file` dans `settings.py`, à changer si votre politique de sécurité le demande) : il n'y a rien à configurer sur le serveur.
 
 ```text
 [2026-12-11 18:27:43,885] INFO audit event="login_failed" ip="203.0.113.7" path="/auth/jwt/create/" username="alice" reason="bad_credentials"

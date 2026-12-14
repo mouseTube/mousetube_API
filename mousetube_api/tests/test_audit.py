@@ -1,16 +1,20 @@
 """The audit trail: the sign-ins (good and bad) and the files written, one line each."""
 
+import logging
 import shutil
 import tempfile
+import time
+from pathlib import Path
 
 from allauth.account.models import EmailAddress
 from django.contrib import admin
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import RequestFactory, TestCase, override_settings
+from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
 from rest_framework.test import APIClient
 
 from mousetube_api.tests.test_security import LOCMEM, FreshCache
+from mousetube_api.utils.log_handlers import MonthlyFileHandler
 
 
 @override_settings(CACHES=LOCMEM)
@@ -109,3 +113,22 @@ class AuditTests(FreshCache, TestCase):
         self.assertIn('event="account_activated"', line)
         self.assertIn('user="boss"', line)
         self.assertIn('target="ada"', line)
+
+
+class MonthlyFileTests(SimpleTestCase):
+    def test_one_file_per_month_and_the_old_ones_are_removed(self):
+        folder = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, folder)
+        for name in ("audit-2025-12.log", "audit-2026-01.log", "stats_2025.html"):
+            (folder / name).write_text("old")
+        handler = MonthlyFileHandler(folder, months=12)
+        self.addCleanup(handler.close)
+        for day in ("2026-12-31", "2027-01-01"):
+            record = logging.makeLogRecord({"msg": day})
+            record.created = time.mktime(time.strptime(day, "%Y-%m-%d"))
+            handler.emit(record)
+        self.assertEqual(
+            sorted(p.name for p in folder.iterdir()),
+            ["audit-2026-12.log", "audit-2027-01.log", "stats_2025.html"],
+        )
+        self.assertEqual((folder / "audit-2027-01.log").read_text(), "2027-01-01\n")
