@@ -154,6 +154,7 @@ MIDDLEWARE = [
     "allauth.account.middleware.AccountMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "mousetube_api.middleware.ContentSecurityPolicyMiddleware",
 ]
 
 ROOT_URLCONF = "mousetube_api.urls"
