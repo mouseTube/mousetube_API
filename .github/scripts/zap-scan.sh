@@ -42,6 +42,9 @@ DB_USER=mousetube
 DB_PASSWORD=$(openssl rand -hex 16)
 DB_PORT=3306
 CELERY_BROKER_URL=redis://redis:6379/0
+# an ORCID application that is never called: without one the ORCID pages answer 500
+CLIENT_ID=zap-scan
+CLIENT_SECRET=zap-scan
 # plain http inside the throwaway network
 SECURE_SSL_REDIRECT=false
 SESSION_COOKIE_SECURE=false
