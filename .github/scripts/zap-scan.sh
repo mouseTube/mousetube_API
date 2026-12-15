@@ -97,6 +97,12 @@ jobs:
         matchString: Authorization
         matchRegex: false
         replacementString: "Bearer $TOKEN"
+  - type: passiveScan-config
+    rules:
+      # information, not flaws: ZAP says it recognised a sign-in, a web application, a session cookie
+      - {id: 10111, name: Authentication Request Identified, threshold: "off"}
+      - {id: 10109, name: Modern Web Application, threshold: "off"}
+      - {id: 10112, name: Session Management Response Identified, threshold: "off"}
   - type: requestor
     requests:
 $(sed 's|.*|      - url: &\n        method: GET|' "$OUT/urls.txt")
