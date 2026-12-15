@@ -42,6 +42,9 @@ DB_USER=mousetube
 DB_PASSWORD=$(openssl rand -hex 16)
 DB_PORT=3306
 CELERY_BROKER_URL=redis://redis:6379/0
+# an ORCID application that is never called: without one the ORCID pages answer 500
+CLIENT_ID=zap-scan
+CLIENT_SECRET=zap-scan
 # plain http inside the throwaway network
 SECURE_SSL_REDIRECT=false
 SESSION_COOKIE_SECURE=false
@@ -94,6 +97,12 @@ jobs:
         matchString: Authorization
         matchRegex: false
         replacementString: "Bearer $TOKEN"
+  - type: passiveScan-config
+    rules:
+      # information, not flaws: ZAP says it recognised a sign-in, a web application, a session cookie
+      - {id: 10111, name: Authentication Request Identified, threshold: "off"}
+      - {id: 10109, name: Modern Web Application, threshold: "off"}
+      - {id: 10112, name: Session Management Response Identified, threshold: "off"}
   - type: requestor
     requests:
 $(sed 's|.*|      - url: &\n        method: GET|' "$OUT/urls.txt")

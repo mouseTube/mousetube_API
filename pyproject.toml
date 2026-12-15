@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -20,6 +20,7 @@ dependencies = [
     "mysqlclient==2.3.0",
     "django-environ==0.14.0",
     "drf-spectacular==0.30.0",
+    "drf-spectacular-sidecar==2026.10.1",
     "gunicorn==26.2.0",
     "django-countries==9.1.0",
     "setuptools>=82",
@@ -32,7 +33,8 @@ dependencies = [
     "django-filter==26.2",
     "soundfile==0.14.0",
 ]
-license = { text = "GPL-3.0" }
+license = "GPL-3.0-only"
+license-files = ["LICENSE"]
 
 [project.optional-dependencies]
 dev = ["pytest", "ruff"]
