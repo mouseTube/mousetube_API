@@ -1,0 +1,23 @@
+{% comment %}The Swagger page of drf-spectacular (drf_spectacular/swagger_ui.html), with the nonce of the
+CSP on its inline style. shortcut: copied, so a change of that template on an upgrade of
+drf-spectacular is not followed; re-read it then.{% endcomment %}<!DOCTYPE html>
+<html>
+  <head>
+    <title>{{ title|default:"Swagger" }}</title>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    {% if favicon_href %}<link rel="icon" href="{{ favicon_href }}">{% endif %}
+    <link rel="stylesheet" href="{{ swagger_ui_css }}">
+    <style nonce="{{ request.csp_nonce }}">
+      html { box-sizing: border-box; overflow-y: scroll; }
+      *, *:after, *:before { box-sizing: inherit; }
+      body { background: #fafafa; margin: 0; }
+    </style>
+  </head>
+  <body>
+    <div id="swagger-ui"></div>
+    <script src="{{ swagger_ui_bundle }}"></script>
+    <script src="{{ swagger_ui_standalone }}"></script>
+    <script src="{{ script_url }}"></script>
+  </body>
+</html>

@@ -30,7 +30,7 @@ from django.contrib import admin
 from django.contrib.admin.views.decorators import staff_member_required
 from django.urls import include, path
 from django.views.static import serve
-from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
+from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerSplitView
 from rest_framework.routers import DefaultRouter
 
 from .account_views import CustomUserViewSet
@@ -236,7 +236,11 @@ urlpatterns = [
     ),
     path("schema/", SpectacularAPIView.as_view(), name="schema"),
     path(
-        "swagger/", SpectacularSwaggerView.as_view(url_name="schema"), name="swagger-ui"
+        "swagger/",
+        SpectacularSwaggerSplitView.as_view(
+            url_name="schema", template_name="swagger_ui.html"
+        ),  # no inline script: CSP
+        name="swagger-ui",
     ),
     path("auth/", include(auth_router.urls)),
     path("auth/logout_all/", LogoutEverywhereView.as_view(), name="logout-everywhere"),

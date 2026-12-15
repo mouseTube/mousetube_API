@@ -133,6 +133,7 @@ INSTALLED_APPS = [
     "django_celery_results",
     "celery_progress",
     "drf_spectacular",
+    "drf_spectacular_sidecar",
     "django_extensions",
     "django_countries",
     "django_filters",
@@ -288,6 +289,9 @@ SPECTACULAR_SETTINGS = {
         "mousetube_api.utils.swagger_hooks.remove_auth_paths",
     ],
     "SERVE_INCLUDE_SCHEMA": False,
+    # the files of Swagger come from this server (drf-spectacular-sidecar), not from a CDN
+    "SWAGGER_UI_DIST": "SIDECAR",
+    "SWAGGER_UI_FAVICON_HREF": "SIDECAR",
 }
 
 SITE_ID = 1
